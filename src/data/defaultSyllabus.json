@@ -1,0 +1,810 @@
+[
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 1,
+    "chapter_name": "Percentage",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 2,
+    "chapter_name": "Profit & Loss",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 3,
+    "chapter_name": "Discount",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 4,
+    "chapter_name": "Installment",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 5,
+    "chapter_name": "S.I.",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 6,
+    "chapter_name": "C.I.",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 7,
+    "chapter_name": "Ratio and Proportion",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 8,
+    "chapter_name": "Mixture and Alligation",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 9,
+    "chapter_name": "Partnership",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 10,
+    "chapter_name": "Time and Work",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 11,
+    "chapter_name": "Work and Wages",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 12,
+    "chapter_name": "Pipe and Cistern",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 13,
+    "chapter_name": "Time, Speed and Distance",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 14,
+    "chapter_name": "Linear/CircularRace",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 15,
+    "chapter_name": "Boat and Stream",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 16,
+    "chapter_name": "Average",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 17,
+    "chapter_name": "Mean, Median & Mode",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Arithmetic",
+    "serial_no": 18,
+    "chapter_name": "Data Interpretation",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 19,
+    "chapter_name": "Mensuration",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 20,
+    "chapter_name": "Geometry",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 21,
+    "chapter_name": "Coordinate Geometry",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 22,
+    "chapter_name": "Algebra",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 23,
+    "chapter_name": "Simplification",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 24,
+    "chapter_name": "Number System",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 25,
+    "chapter_name": "HCF and LCM",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 26,
+    "chapter_name": "Trigonometry",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 27,
+    "chapter_name": "Height and Distance",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Maths",
+    "section": "Advance",
+    "serial_no": 28,
+    "chapter_name": "Probability",
+    "source_1": "Aditya Ranjan Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 1,
+    "chapter_name": "Analogy (Word, Number, Letter)",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 2,
+    "chapter_name": "Classification / Odd One Out (Word, Number, Letter)",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 3,
+    "chapter_name": "Number Series",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 4,
+    "chapter_name": "Alphabet & Mixed Series",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 5,
+    "chapter_name": "Coding-Decoding",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 6,
+    "chapter_name": "Blood Relations",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 7,
+    "chapter_name": "Direction & Distance",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 8,
+    "chapter_name": "Order & Ranking",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 9,
+    "chapter_name": "Seating Arrangement (Linear & Circular)",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 10,
+    "chapter_name": "Mathematical Operations",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 11,
+    "chapter_name": "Missing Number",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 12,
+    "chapter_name": "Word Formation",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 13,
+    "chapter_name": "Dictionary Order & Logical Sequence of Words",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 14,
+    "chapter_name": "Arithmetical Reasoning",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 15,
+    "chapter_name": "Calendar",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 16,
+    "chapter_name": "Clock",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 17,
+    "chapter_name": "Age Problems",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 18,
+    "chapter_name": "Matrix",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 19,
+    "chapter_name": "Inequality (Coded & Direct)",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Verbal & Analytical Reasoning",
+    "serial_no": 20,
+    "chapter_name": "Data Sufficiency",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 21,
+    "chapter_name": "Syllogism",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 22,
+    "chapter_name": "Venn Diagram",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 23,
+    "chapter_name": "Statement & Conclusion",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 24,
+    "chapter_name": "Statement & Assumption",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 25,
+    "chapter_name": "Statement & Argument",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 26,
+    "chapter_name": "Cause & Effect",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 27,
+    "chapter_name": "Course of Action",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Logical & Critical Reasoning",
+    "serial_no": 28,
+    "chapter_name": "Decision Making & Problem Solving",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 29,
+    "chapter_name": "Mirror Image",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 30,
+    "chapter_name": "Water Image",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 31,
+    "chapter_name": "Paper Folding & Cutting",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 32,
+    "chapter_name": "Embedded / Hidden Figures",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 33,
+    "chapter_name": "Completion of Figure / Pattern",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 34,
+    "chapter_name": "Figural Series",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 35,
+    "chapter_name": "Figural Analogy",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 36,
+    "chapter_name": "Figural Classification",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 37,
+    "chapter_name": "Counting of Figures (Triangles, Squares, Rectangles, Lines)",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 38,
+    "chapter_name": "Dice & Cube",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "Reasoning",
+    "section": "Non-Verbal Reasoning",
+    "serial_no": 39,
+    "chapter_name": "Dot Situation",
+    "source_1": "Vikramjeet Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 1,
+    "chapter_name": "Basic",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 2,
+    "chapter_name": "Tense",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 3,
+    "chapter_name": "Conditionals",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 4,
+    "chapter_name": "Pronoun",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 5,
+    "chapter_name": "Noun",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 6,
+    "chapter_name": "Adjective",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 7,
+    "chapter_name": "S.V.A.",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 8,
+    "chapter_name": "Preposition",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 9,
+    "chapter_name": "Verb",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 10,
+    "chapter_name": "Modal verb",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 11,
+    "chapter_name": "Adverb",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 12,
+    "chapter_name": "Conjunction",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 13,
+    "chapter_name": "Question tag",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 14,
+    "chapter_name": "Article",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 15,
+    "chapter_name": "Active/passive",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Parts Of Speech",
+    "serial_no": 16,
+    "chapter_name": "direct/Indirect ( narration )",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Grammar Application",
+    "serial_no": 17,
+    "chapter_name": "Spotting Errors",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Grammar Application",
+    "serial_no": 18,
+    "chapter_name": "Sentence Improvement",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Grammar Application",
+    "serial_no": 19,
+    "chapter_name": "Fill in the Blanks",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 20,
+    "chapter_name": "Synonyms",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 21,
+    "chapter_name": "Antonyms",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 22,
+    "chapter_name": "One-Word Substitution",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 23,
+    "chapter_name": "Idioms & Phrases",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 24,
+    "chapter_name": "Phrasal Verbs",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 25,
+    "chapter_name": "Spelling Correction",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Vocabulary",
+    "serial_no": 26,
+    "chapter_name": "Homonyms & Confusing Words",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Reading & Verbal Ability",
+    "serial_no": 27,
+    "chapter_name": "Cloze Test",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Reading & Verbal Ability",
+    "serial_no": 28,
+    "chapter_name": "Para Jumbles (PQRS)",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "English",
+    "section": "Reading & Verbal Ability",
+    "serial_no": 29,
+    "chapter_name": "Reading Comprehension",
+    "source_1": "Tarun Grover Sir (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "GK & GS",
+    "section": "Core Subjects",
+    "serial_no": 1,
+    "chapter_name": "Polity",
+    "source_1": "Krati ma'am (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "GK & GS",
+    "section": "Core Subjects",
+    "serial_no": 2,
+    "chapter_name": "History",
+    "source_1": "Krati ma'am (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "GK & GS",
+    "section": "Core Subjects",
+    "serial_no": 3,
+    "chapter_name": "Geography",
+    "source_1": "Krati ma'am (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "GK & GS",
+    "section": "Core Subjects",
+    "serial_no": 4,
+    "chapter_name": "Economics",
+    "source_1": "Krati ma'am (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  },
+  {
+    "subject": "GK & GS",
+    "section": "Core Subjects",
+    "serial_no": 5,
+    "chapter_name": "Current Affairs",
+    "source_1": "Krati ma'am (Foundation)",
+    "source_2": "SSC Testbook (Practice)"
+  }
+]
