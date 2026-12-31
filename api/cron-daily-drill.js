@@ -38,7 +38,7 @@ function getTier1Plan(dateStr, isRcDay) {
 - 3 Spotting Errors, 2 Sentence Improvement, 2 Synonyms, 2 Antonyms, 2 Idioms/Phrases, 1 One-Word Substitution.`,
       egdRule: `EXACTLY 13 English Comprehension & Usage questions (SSC CGL Tier-I English Comprehension, subject: "English", ids "e13"-"e25"):
 - Include "readingPassage": {"title":"...","text":"150-180 word SSC English passage"}.
-- 5 RC questions strictly from that passage, 3 Active/Passive or Direct/Indirect, 2 Para-jumble (PQRS), 2 Spelling/Misspelt, 1 Fill in the blank.`
+- FIRST (ids "e13"-"e20", "isRc": false): 3 Active/Passive or Direct/Indirect, 2 Para-jumble (PQRS), 2 Spelling/Misspelt, 1 Fill in the blank.\n- LAST (ids "e21"-"e25"): EXACTLY 5 RC questions strictly from that passage, each with "isRc": true and "topic": "Reading Comprehension".`
     };
   }
   if (day === 4) {
@@ -62,7 +62,7 @@ function getTier1Plan(dateStr, isRcDay) {
 - 6 Maths ("m1"-"m6", subject: "Maths"): 3 Arithmetic (Percent/Ratio/Profit-Loss/Time-Work), 3 Advance (Algebra/Geometry/Mensuration/Trig/DI). Escape LaTeX backslashes in JSON.
 - 6 Reasoning ("r1"-"r6", subject: "Reasoning"): mixed Verbal, Logical & Non-Verbal.`,
     egdRule: `EXACTLY 13 questions (SSC CGL Tier-I Mixed):
-- ${isRcDay ? '7 English (RC DAY): Include "readingPassage": {"title":"...","text":"130-160 word SSC English passage"}. 2 Error/Vocab + 5 RC questions.' : '7 English (NON-RC DAY): Set "readingPassage": null. Mixed Spotting Errors, Improvement, Synonyms, Antonyms, Idioms, OWS, Voice/Narration.'}
+- ${isRcDay ? '7 English (RC DAY): Include "readingPassage": {"title":"...","text":"130-160 word SSC English passage"}. FIRST 2 Error/Vocab ("isRc": false), then LAST 5 RC questions strictly from that passage with "isRc": true and "topic": "Reading Comprehension".' : '7 English (NON-RC DAY): Set "readingPassage": null. Mixed Spotting Errors, Improvement, Synonyms, Antonyms, Idioms, OWS, Voice/Narration.'}
 - 6 GK & GS ("g1"-"g6", subject: "GK & GS"): 1 Polity, 1 History, 1 Geography, 1 Economics, 1 Science, 1 Current Affairs.`
   };
 }

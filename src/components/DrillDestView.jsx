@@ -671,7 +671,15 @@ export default function DrillDestView() {
 
           {visibleQuestions.map((q, idx) => {
             const firstEnglishIdx = visibleQuestions.findIndex((item) => normalizeSubject(item.subject) === 'English')
-            const showRcHere = Boolean(drill.readingPassage?.text) && idx === firstEnglishIdx
+            const firstRcIdx = visibleQuestions.findIndex((item) => {
+              if (normalizeSubject(item.subject) !== 'English') return false
+              if (item.isRc === true) return true
+              const meta = `${item.topic || ''} ${item.subtopic || ''} ${item.category || ''}`
+              if (/reading|comprehension|\brc\b/i.test(meta)) return true
+              return /according to the passage|based on the passage|in the passage|author (?:implies|suggests|means)|title (?:for|of) the passage|tone of the passage/i.test(item.question || '')
+            })
+            const rcAnchorIdx = firstRcIdx >= 0 ? firstRcIdx : firstEnglishIdx
+            const showRcHere = Boolean(drill.readingPassage?.text) && idx === rcAnchorIdx
             const picked = answers[q.id]
             const isCorrect = picked === q.answerIndex
             const questionSvgs = safeSvgList(q.svgDiagram, q.svgDiagrams)
