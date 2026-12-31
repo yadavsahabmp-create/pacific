@@ -73,7 +73,7 @@ export default function App() {
     if (!session?.user?.id) { setProfileInfo(null); return }
     supabase
       .from('profiles')
-      .select('display_name, handle, avatar_color')
+      .select('display_name, handle, avatar_color, avatar_url')
       .eq('user_id', session.user.id)
       .maybeSingle()
       .then(({ data }) => { if (data) setProfileInfo(data) })
@@ -216,10 +216,14 @@ export default function App() {
             className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-slate-100 transition text-left"
           >
             <div
-              className="w-7 h-7 rounded-lg text-white text-[11px] font-bold flex items-center justify-center shrink-0"
+              className="w-7 h-7 rounded-full overflow-hidden text-white text-[11px] font-bold flex items-center justify-center shrink-0 ring-1 ring-slate-200"
               style={{ backgroundColor: profileInfo?.avatar_color || '#1d5a73' }}
             >
-              {(profileInfo?.display_name || session.user.email || 'S').slice(0, 2).toUpperCase()}
+              {profileInfo?.avatar_url ? (
+                <img src={profileInfo.avatar_url} alt={profileInfo.display_name} className="w-full h-full object-cover" />
+              ) : (
+                (profileInfo?.display_name || session.user.email || 'S').slice(0, 2).toUpperCase()
+              )}
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-slate-800 truncate">

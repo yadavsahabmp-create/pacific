@@ -95,10 +95,14 @@ export default function StreakBoardSection({ userId }) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-9 h-9 rounded-full text-white font-bold text-sm flex items-center justify-center shrink-0"
+                    className="w-9 h-9 rounded-full overflow-hidden text-white font-bold text-sm flex items-center justify-center shrink-0 ring-1 ring-slate-200"
                     style={{ backgroundColor: s.avatar_color || '#4f46e5' }}
                   >
-                    {(s.display_name || 'S').charAt(0).toUpperCase()}
+                    {s.avatar_url ? (
+                      <img src={s.avatar_url} alt={s.display_name} className="w-full h-full object-cover" />
+                    ) : (
+                      (s.display_name || 'S').charAt(0).toUpperCase()
+                    )}
                   </div>
                   <div className="min-w-0">
                     <div className="font-bold text-sm text-slate-900 truncate">
