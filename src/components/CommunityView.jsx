@@ -219,18 +219,30 @@ export default function CommunityView({ userId }) {
           <div ref={bottomRef} />
         </div>
 
-        <form onSubmit={handleSend} className="p-3 border-t border-slate-200 bg-white flex items-center gap-2">
-          <input
+        <form onSubmit={handleSend} className="p-3 border-t border-slate-200 bg-white flex items-end gap-2">
+          <textarea
+            rows={2}
             value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Ask a doubt, share mock score, or drop today's target..."
+            onChange={(e) => {
+              setChatInput(e.target.value)
+              e.target.style.height = 'auto'
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`
+            }}
+            onKeyDown={(e) => {
+              // Ensure Enter always creates a new line and NEVER submits the message
+              if (e.key === 'Enter') {
+                e.stopPropagation()
+              }
+            }}
+            placeholder="Write a note, ask a doubt, or list today's targets... (Enter = new line)"
             maxLength={2000}
-            className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm leading-relaxed resize-none overflow-y-auto focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            style={{ minHeight: '52px', maxHeight: '160px' }}
           />
           <button
             type="submit"
             disabled={sending || !chatInput.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition disabled:opacity-50 shrink-0"
           >
             <Send className="w-4 h-4" /> Send
           </button>
