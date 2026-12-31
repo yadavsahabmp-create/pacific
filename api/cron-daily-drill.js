@@ -25,6 +25,14 @@ async function callGemini(apiKey, prompt) {
 }
 
 export default async function handler(req, res) {
+  const cronSecret = process.env.CRON_SECRET
+  if (cronSecret) {
+    const auth = req.headers.authorization || ''
+    if (auth !== `Bearer ${cronSecret}` && req.query.secret !== cronSecret) {
+      return res.status(401).json({ error: 'Unauthorized' })
+    }
+  }
+
   const apiKey = process.env.GEMINI_API_KEY
   const supabaseUrl = process.env.SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
