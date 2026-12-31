@@ -1,3 +1,4 @@
+import AvatarCropModal from './AvatarCropModal'
 import React, { useEffect, useState } from 'react'
 import {
   User,
@@ -59,6 +60,7 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
   const [bio, setBio] = useState('')
   const [avatarColor, setAvatarColor] = useState('#1d5a73')
   const [avatarUrl, setAvatarUrl] = useState('')
+  const [cropSrc, setCropSrc] = useState('')
   const [memberSince, setMemberSince] = useState('')
 
   const [stats, setStats] = useState({
@@ -183,24 +185,10 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
   function handleAvatarUpload(e) {
     const file = e.target.files?.[0]
     if (!file) return
-    const img = new Image()
     const reader = new FileReader()
-    reader.onload = () => {
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const size = 128
-        canvas.width = size
-        canvas.height = size
-        const ctx = canvas.getContext('2d')
-        const minSide = Math.min(img.width, img.height)
-        const sx = (img.width - minSide) / 2
-        const sy = (img.height - minSide) / 2
-        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size)
-        setAvatarUrl(canvas.toDataURL('image/jpeg', 0.78))
-      }
-      img.src = String(reader.result || '')
-    }
+    reader.onload = () => setCropSrc(String(reader.result || ''))
     reader.readAsDataURL(file)
+    e.target.value = ''
   }
 
   async function handleSave(e) {
@@ -267,10 +255,17 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {cropSrc && (
+        <AvatarCropModal
+          imageSrc={cropSrc}
+          onCancel={() => setCropSrc('')}
+          onSave={(cropped) => { setAvatarUrl(cropped); setCropSrc('') }}
+        />
+      )}
       {/* Top Banner Card */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <label className="relative w-16 h-16 rounded-2xl overflow-hidden text-white font-bold text-xl grid place-items-center shadow-sm shrink-0 cursor-pointer group" style={{ backgroundColor: avatarColor }} title="Change profile photo">
+          <label className="relative w-16 h-16 rounded-full overflow-hidden ring-2 ring-slate-200 text-white font-bold text-xl grid place-items-center shadow-sm shrink-0 cursor-pointer group" style={{ backgroundColor: avatarColor }} title="Change profile photo">
             {avatarUrl ? (
               <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
             ) : (
