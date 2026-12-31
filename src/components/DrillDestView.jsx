@@ -293,7 +293,25 @@ export default function DrillDestView() {
         isRcDay: egdOk ? egdData.isRcDay : drill.isRcDay,
         sourceLabel: fresh ? 'Gemini Live Practice Set (Fresh)' : 'Gemini 3.8 Flash (SSC Pattern v2)',
         readingPassage: egdOk ? egdData.readingPassage || null : drill.readingPassage,
-        questions: combinedQuestions,
+        questions: (() => {
+          const seen = new Set()
+          const raw = (mrOk && egdOk)
+            ? [...(mrData?.questions || []), ...(egdData?.questions || [])]
+            : (Array.isArray(combinedQuestions) ? combinedQuestions : [])
+          const deduped = raw.filter((q) => {
+            if (!q || !q.id || seen.has(q.id)) return false
+            seen.add(q.id)
+            return true
+          })
+          const day = new Date(`${today}T00:00:00Z`).getUTCDay()
+          const dayMap = { 1: 'Maths', 2: 'Reasoning', 3: 'English', 4: 'GK & GS' }
+          const expected = dayMap[day]
+          const filtered = expected
+            ? deduped.filter((q) => normalizeSubject(q.subject) === expected)
+            : deduped
+          const finalPool = filtered.length >= 20 ? filtered : deduped
+          return finalPool.slice(0, 25)
+        })(),
         destPassage: egdOk && egdData?.destPassage?.text ? egdData.destPassage : drill.destPassage,
       }
       setDrill(nextDrill)

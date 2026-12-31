@@ -176,7 +176,7 @@ export default async function handler(req, res) {
 
     const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim()
     const parsed = JSON.parse(cleaned)
-    res.setHeader('Cache-Control', isFresh ? 'no-store' : 's-maxage=86400, stale-while-revalidate')
+    res.setHeader('Cache-Control', isFresh ? 'no-store' : 'no-store')
     return res.status(200).json({ ...parsed, date, sourceLabel: 'Gemini 3.8 Flash (SSC Pattern v2)' })
   } catch (err) {
     return res.status(500).json({ error: err.message })
