@@ -119,12 +119,14 @@ export default function FocusLockView({ streak, focusSessions, onRefresh }) {
         </div>
       </div>
 
-      <div
-        ref={containerRef}
-        className={`card p-8 flex flex-col items-center justify-center space-y-6 transition ${
-          isFullscreen ? 'bg-slate-950 text-white border-0 rounded-none min-h-screen' : ''
-        }`}
-      >
+     <div
+     ref={containerRef}
+     className={`p-8 flex flex-col items-center justify-center space-y-6 transition ${
+       isFullscreen
+         ? 'bg-slate-950 text-white border-0 rounded-none min-h-screen w-screen'
+         : 'bg-white border border-slate-200 rounded-2xl shadow-sm'
+     }`}
+   >
         <div className="flex flex-wrap justify-center gap-2">
           {PRESETS.map((p) => (
             <button
