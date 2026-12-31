@@ -10,6 +10,7 @@ import {
   PlaySquare,
   LogOut,
   Loader2,
+  Users,
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, getTodayISO } from './lib/supabase'
 import defaultSyllabus from './data/defaultSyllabus.json'
@@ -22,6 +23,7 @@ import RedFlagView from './components/RedFlagView'
 import FocusLockView from './components/FocusLockView'
 import DrillDestView from './components/DrillDestView'
 import LecturesView from './components/LecturesView'
+import CommunityView from './components/CommunityView'
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home', icon: Home },
@@ -32,6 +34,7 @@ const NAV_ITEMS = [
   { id: 'focus', label: 'Focus Lock', icon: Timer },
   { id: 'drill', label: 'Drill & DEST', icon: Keyboard },
   { id: 'lectures', label: 'Lectures', icon: PlaySquare },
+  { id: 'group', label: 'Group', icon: Users },
 ]
 
 function computeStreak(sessions) {
@@ -258,6 +261,9 @@ export default function App() {
             {activeTab === 'drill' && <DrillDestView />}
             {activeTab === 'lectures' && (
               <LecturesView lectures={lectures} onRefresh={() => loadAllData(session.user)} />
+            )}
+            {activeTab === 'group' && (
+              <CommunityView userId={session.user.id} />
             )}
           </>
         )}
