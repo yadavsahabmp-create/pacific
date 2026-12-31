@@ -9,6 +9,7 @@ import {
   BookOpen,
   Sparkles,
   Loader2,
+  Lock,
 } from 'lucide-react'
 import { getTodayISO } from '../lib/supabase'
 import { getFallbackDrill } from '../data/fallbackDrill'
@@ -75,8 +76,10 @@ export default function DrillDestView() {
   const [drill, setDrill] = useState(() => getFallbackDrill(today))
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const [lockNotice, setLockNotice] = useState('')
   const [answers, setAnswers] = useState({})
   const [showResults, setShowResults] = useState(false)
+  const [solvedCurrentSet, setSolvedCurrentSet] = useState(false)
 
   // DEST Typing Simulator state
   const [durationMin, setDurationMin] = useState(5)
@@ -85,43 +88,64 @@ export default function DrillDestView() {
   const [typed, setTyped] = useState('')
   const [finished, setFinished] = useState(false)
 
+  async function readJsonSafe(res) {
+    try {
+      return await res.json()
+    } catch {
+      return null
+    }
+  }
+
   async function fetchDailyDrill(fresh = false) {
+    // Consistency rule: require solving & checking the current set before unlocking a new practice set
+    if (fresh && !solvedCurrentSet) {
+      const answeredCount = Object.keys(answers).length
+      setLockNotice(
+        `Finish today’s set first! You’ve answered ${answeredCount}/${drill.questions.length} questions — submit with Check Answers to unlock a new practice set.`
+      )
+      return
+    }
+
+    setLockNotice('')
     setLoading(true)
     setLoadError('')
     try {
-      const qs = `date=${today}${fresh ? '&fresh=1' : ''}`
-      // Fetch both halves in parallel so all 20 questions arrive in ~4-5 seconds
+      const qs = `date=${today}${fresh ? `&fresh=1&t=${Date.now()}` : ''}`
       const [mrRes, egdRes] = await Promise.all([
         fetch(`/api/daily-drill?${qs}&section=mr`),
         fetch(`/api/daily-drill?${qs}&section=egd`),
       ])
 
-      const mrData = mrRes.ok ? await mrRes.json() : null
-      const egdData = egdRes.ok ? await egdRes.json() : null
+      const [mrData, egdData] = await Promise.all([readJsonSafe(mrRes), readJsonSafe(egdRes)])
+      const mrOk = mrRes.ok && mrData?.questions?.length > 0
+      const egdOk = egdRes.ok && egdData?.questions?.length > 0
 
-      if (!mrData && !egdData) {
-        throw new Error('Could not load Gemini drill; showing built-in bank.')
+      if (!mrOk && !egdOk) {
+        const mrErr = mrData?.error || `HTTP ${mrRes.status}`
+        const egdErr = egdData?.error || `HTTP ${egdRes.status}`
+        throw new Error(`Gemini error (MR: ${mrErr} | EGD: ${egdErr}). Showing built-in bank.`)
       }
 
       const combinedQuestions = [
-        ...(mrData?.questions || []).map((q, i) => ({ ...q, id: q.id || `mr-${i}` })),
-        ...(egdData?.questions || []).map((q, i) => ({ ...q, id: q.id || `egd-${i}` })),
+        ...(mrOk ? mrData.questions : []).map((q, i) => ({ ...q, id: q.id || `mr-${Date.now()}-${i}` })),
+        ...(egdOk ? egdData.questions : []).map((q, i) => ({ ...q, id: q.id || `egd-${Date.now()}-${i}` })),
       ]
 
       setDrill((prev) => ({
         date: today,
-        isRcDay: egdData?.isRcDay ?? prev.isRcDay,
+        isRcDay: egdOk ? egdData.isRcDay : prev.isRcDay,
         sourceLabel: mrData?.sourceLabel || egdData?.sourceLabel || 'Gemini 3.8 Flash (SSC Pattern v2)',
-        readingPassage: egdData?.readingPassage || null,
-        questions: combinedQuestions.length > 0 ? combinedQuestions : prev.questions,
-        destPassage: egdData?.destPassage?.text ? egdData.destPassage : prev.destPassage,
+        readingPassage: egdOk ? egdData.readingPassage || null : prev.readingPassage,
+        questions: combinedQuestions,
+        destPassage: egdOk && egdData?.destPassage?.text ? egdData.destPassage : prev.destPassage,
       }))
       setAnswers({})
       setShowResults(false)
+      setSolvedCurrentSet(false)
       setSubjectFilter('All')
 
-      if (!mrData || !egdData) {
-        setLoadError('Loaded partial set (one section timed out). Tap Today’s Set again to fill all 20.')
+      if (!mrOk || !egdOk) {
+        setLoadError('One section took too long to load — tap Today’s Set again to fetch all 20 questions.')
       }
     } catch (err) {
       setLoadError(err.message)
@@ -202,6 +226,12 @@ export default function DrillDestView() {
     }
   }
 
+  function handleCheckAnswers() {
+    setShowResults(true)
+    setSolvedCurrentSet(true)
+    setLockNotice('')
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -223,18 +253,36 @@ export default function DrillDestView() {
           <button
             onClick={() => fetchDailyDrill(true)}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+            title={solvedCurrentSet ? 'Load a brand-new practice set' : 'Solve and check today’s set first'}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-50 ${
+              solvedCurrentSet
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+            }`}
           >
-            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {loading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : solvedCurrentSet ? (
+              <Sparkles className="w-3.5 h-3.5" />
+            ) : (
+              <Lock className="w-3.5 h-3.5" />
+            )}
             New Practice Set
           </button>
         </div>
       </div>
 
+      {lockNotice && (
+        <div className="flex items-center gap-2 text-xs font-medium text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>{lockNotice}</span>
+        </div>
+      )}
+
       {loading && (
         <div className="flex items-center gap-2 text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5">
           <Loader2 className="w-4 h-4 animate-spin" />
-          Generating 20 fresh SSC questions (Maths, Reasoning, English, GK/GS) + DEST passage in parallel...
+          Generating 20 fresh SSC questions (Maths, Reasoning, English, GK/GS) + DEST passage...
         </div>
       )}
 
@@ -383,7 +431,7 @@ export default function DrillDestView() {
               </button>
             )}
             <button
-              onClick={() => setShowResults(true)}
+              onClick={handleCheckAnswers}
               className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
             >
               Check Answers ({Object.keys(answers).length}/{drill.questions.length} answered)
