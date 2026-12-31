@@ -1,0 +1,24 @@
+{
+  "name": "Pacific — SSC Study Panel",
+  "short_name": "Pacific",
+  "description": "Free, distraction-free SSC exam preparation panel with Syllabus, Mock Log, Red Flags, Focus Lock, Daily Drill & YouTube Planner.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

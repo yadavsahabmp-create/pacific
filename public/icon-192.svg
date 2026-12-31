@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="40" fill="#4f46e5"/>
+  <path d="M36 122 C60 98, 84 140, 108 116 C128 96, 144 124, 156 112" fill="none" stroke="#a5b4fc" stroke-width="10" stroke-linecap="round"/>
+  <text x="96" y="106" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="88" font-weight="800" fill="#ffffff">P</text>
+</svg>
