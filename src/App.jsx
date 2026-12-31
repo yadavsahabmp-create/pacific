@@ -1,3 +1,4 @@
+import { User } from 'lucide-react'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Home,
