@@ -97,6 +97,18 @@ export default function DrillDestView() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [historyNotice, setHistoryNotice] = useState('')
   const [subTab, setSubTab] = useState('drill') // drill | dest
+  const [drillMinutes, setDrillMinutes] = useState(() => {
+    const day = new Date().getDay()
+    if (day === 1) return 22 // Mon Maths
+    if (day === 2) return 15 // Tue Reasoning
+    if (day === 3) return 12 // Wed English
+    if (day === 4) return 8  // Thu GK
+    return 15                // Fri-Sun Mixed
+  })
+  const [drillTimeLeft, setDrillTimeLeft] = useState(15 * 60)
+  const [drillTimerOn, setDrillTimerOn] = useState(false)
+  const [sendingRF, setSendingRF] = useState(false)
+  const [rfSentMsg, setRfSentMsg] = useState('')
   const [subjectFilter, setSubjectFilter] = useState('All')
   const [drill, setDrill] = useState(() => {
     try {
@@ -337,12 +349,111 @@ export default function DrillDestView() {
     return list
   }, [drill.questions, subjectFilter])
 
+  useEffect(() => {
+    setDrillTimeLeft(drillMinutes * 60)
+    setDrillTimerOn(false)
+  }, [drillMinutes])
+
+  useEffect(() => {
+    if (!drillTimerOn) return
+    const id = setInterval(() => {
+      setDrillTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(id)
+          setDrillTimerOn(false)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [drillTimerOn])
+
+  const formatDrillClock = (secs) => {
+    const m = Math.floor(secs / 60)
+    const s = secs % 60
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
+
+  async function sendWrongToRedFlags() {
+    if (!supabase || sendingRF) return
+    const wrongItems = drill.questions.filter(
+      (q) => answers[q.id] !== undefined && answers[q.id] !== q.answerIndex
+    )
+    if (wrongItems.length === 0) {
+      setRfSentMsg('Koi wrong question nahi hai — sab sahi ya skipped!')
+      return
+    }
+    setSendingRF(true)
+    setRfSentMsg('')
+    try {
+      const { data: userRes } = await supabase.auth.getUser()
+      const uid = userRes?.user?.id
+      if (!uid) {
+        setRfSentMsg('Login required to save Red Flags.')
+        return
+      }
+      // Ensure a Red Flag box exists for this drill date (or reuse latest)
+      const boxTitle = `Daily Drill ${selectedDate}`
+      let { data: box } = await supabase
+        .from('red_flag_boxes')
+        .select('id')
+        .eq('user_id', uid)
+        .eq('title', boxTitle)
+        .maybeSingle()
+
+      if (!box) {
+        const { data: created } = await supabase
+          .from('red_flag_boxes')
+          .insert({ user_id: uid, title: boxTitle, box_date: selectedDate })
+          .select('id')
+          .single()
+        box = created
+      }
+
+      const nextRev = (() => {
+        const d = new Date()
+        d.setDate(d.getDate() + 3)
+        return d.toISOString().slice(0, 10)
+      })()
+
+      const rows = wrongItems.map((q) => ({
+        user_id: uid,
+        box_id: box?.id || null,
+        subject: normalizeSubject(q.subject),
+        chapter: q.chapter || 'General',
+        notes: `[Q] ${String(q.question || '').slice(0, 320)} | Ans: ${String.fromCharCode(65 + q.answerIndex)}. ${String(q.options?.[q.answerIndex] || '').slice(0, 80)}`,
+        mistake_type: 'concept',
+        revision_stage: 1,
+        next_review_date: nextRev,
+        is_revised: false,
+      }))
+
+      const { error } = await supabase.from('red_flag_items').insert(rows)
+      if (error) {
+        setRfSentMsg(error.message || 'Could not save to Red Flags.')
+      } else {
+        setRfSentMsg(`${rows.length} wrong question(s) sent to Red Flags (3/7/21d revision)!`)
+      }
+    } finally {
+      setSendingRF(false)
+    }
+  }
+
   const scoreSummary = useMemo(() => {
     let correct = 0
+    let wrong = 0
     for (const q of drill.questions) {
+      if (answers[q.id] === undefined) continue
       if (answers[q.id] === q.answerIndex) correct++
+      else wrong++
     }
-    return { correct, total: drill.questions.length }
+    const total = drill.questions.length
+    const attempted = correct + wrong
+    const marks = correct * 2 - wrong * 0.5
+    const maxMarks = total * 2
+    const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0
+    return { correct, wrong, skipped: total - attempted, attempted, marks, maxMarks, accuracy, total }
   }, [answers, drill.questions])
 
   const targetText = drill.destPassage.text
@@ -506,7 +617,7 @@ export default function DrillDestView() {
             </div>
             {showResults && (
               <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">
-                Score: {scoreSummary.correct} / {scoreSummary.total}
+                {scoreSummary.marks.toFixed(1)}/{scoreSummary.maxMarks} ({scoreSummary.correct}✓ · {scoreSummary.wrong}✗ · {scoreSummary.accuracy}%)
               </span>
             )}
           </div>
@@ -514,6 +625,47 @@ export default function DrillDestView() {
           {historyNotice && (
             <div className="text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2 font-medium">
               {historyNotice}
+            </div>
+          )}
+
+          <div className="card p-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 border-slate-200">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <span className={`font-mono text-sm font-bold px-2.5 py-1 rounded-lg ${
+                drillTimeLeft === 0 ? 'bg-rose-100 text-rose-700' : drillTimerOn ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-800'
+              }`}>
+                {drillTimeLeft === 0 ? 'TIME UP' : formatDrillClock(drillTimeLeft)}
+              </span>
+              <span className="text-[11px] text-slate-500">+2 / -0.50</span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[8, 12, 15, 22].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDrillMinutes(m)}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                    drillMinutes === m ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {m}m
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  if (drillTimeLeft === 0) setDrillTimeLeft(drillMinutes * 60)
+                  setDrillTimerOn((v) => !v)
+                }}
+                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              >
+                {drillTimerOn ? 'Pause' : 'Start Timer'}
+              </button>
+            </div>
+          </div>
+
+          {rfSentMsg && (
+            <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 font-medium">
+              {rfSentMsg}
             </div>
           )}
 
@@ -652,6 +804,7 @@ export default function DrillDestView() {
 
           <div className="flex flex-wrap justify-end gap-3 pt-2">
             {showResults && (
+<>
               <button
                 onClick={() => {
                   setAnswers({})
@@ -661,6 +814,17 @@ export default function DrillDestView() {
               >
                 Retry Same Set
               </button>
+              {scoreSummary.wrong > 0 && (
+                <button
+                  type="button"
+                  disabled={sendingRF}
+                  onClick={sendWrongToRedFlags}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold disabled:opacity-50"
+                >
+                  {sendingRF ? 'Saving...' : `Send ${scoreSummary.wrong} Wrong to Red Flags`}
+                </button>
+              )}
+</>
             )}
             <button
               onClick={handleCheckAnswers}
