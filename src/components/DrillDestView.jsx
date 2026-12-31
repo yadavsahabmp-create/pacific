@@ -50,7 +50,7 @@ function MathText({ text = '', className = '' }) {
             return escape(part)
           }
         }
-        return escape(part).replace(/\\n|\n/g, '<br/>')
+        return escape(part).replace(/\\r\\n|\\n|\r?\n/g, '<br/>').replace(/\\t/g, ' ')
       })
       .join('')
   }, [text])
@@ -94,6 +94,8 @@ export default function DrillDestView() {
   const today = getTodayISO()
   const cacheKey = `pacific_drill_${today}`
 
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [historyNotice, setHistoryNotice] = useState('')
   const [subTab, setSubTab] = useState('drill') // drill | dest
   const [subjectFilter, setSubjectFilter] = useState('All')
   const [drill, setDrill] = useState(() => {
@@ -135,6 +137,57 @@ export default function DrillDestView() {
       return await res.json()
     } catch {
       return null
+    }
+  }
+
+  async function handleDateChange(newDate) {
+    if (!newDate) return
+    setSelectedDate(newDate)
+    setAnswers({})
+    setShowResults(false)
+    setSubjectFilter('All')
+    setHistoryNotice('')
+    if (newDate === today) {
+      await loadTodaysDrill(false)
+      return
+    }
+    setLoading(true)
+    setLoadError('')
+    try {
+      try {
+        const cached = localStorage.getItem(`pacific_drill_${newDate}`)
+        if (cached) {
+          const parsed = JSON.parse(cached)
+          if (parsed?.questions?.length) {
+            setDrill(parsed)
+            setHistoryNotice(`Viewing saved drill from ${newDate} (read-only review).`)
+            return
+          }
+        }
+      } catch {}
+      if (supabase) {
+        const { data: row } = await supabase
+          .from('daily_drills')
+          .select('payload, source_label')
+          .eq('drill_date', newDate)
+          .maybeSingle()
+        if (row?.payload?.questions?.length) {
+          const loaded = {
+            ...row.payload,
+            date: newDate,
+            sourceLabel: row.source_label || row.payload.sourceLabel || 'Saved Daily Drill',
+          }
+          setDrill(loaded)
+          try {
+            localStorage.setItem(`pacific_drill_${newDate}`, JSON.stringify(loaded))
+          } catch {}
+          setHistoryNotice(`Viewing saved drill from ${newDate} (read-only review).`)
+          return
+        }
+      }
+      setLoadError(`Is date (${newDate}) ka koi saved drill Supabase mein nahi mila.`)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -432,12 +485,37 @@ export default function DrillDestView() {
                 )
               })}
             </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="date"
+                max={today}
+                value={selectedDate}
+                onChange={(e) => handleDateChange(e.target.value)}
+                className="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+                title="Review previous day's saved 20Q drill"
+              />
+              {selectedDate !== today && (
+                <button
+                  type="button"
+                  onClick={() => handleDateChange(today)}
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                >
+                  Today
+                </button>
+              )}
+            </div>
             {showResults && (
               <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">
                 Score: {scoreSummary.correct} / {scoreSummary.total}
               </span>
             )}
           </div>
+
+          {historyNotice && (
+            <div className="text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2 font-medium">
+              {historyNotice}
+            </div>
+          )}
 
           {visibleQuestions.map((q, idx) => {
             const firstEnglishIdx = visibleQuestions.findIndex((item) => normalizeSubject(item.subject) === 'English')
@@ -456,7 +534,7 @@ export default function DrillDestView() {
                       <BookOpen className="w-4 h-4" /> Reading Comprehension Passage — {drill.readingPassage.title}
                     </div>
                     <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
-                      {drill.readingPassage.text}
+                      {String(drill.readingPassage.text || '').replace(/\\n/g, '\n')}
                     </p>
                   </div>
                 )}
