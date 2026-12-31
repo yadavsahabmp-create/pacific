@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import {
   Plus,
   Search,
@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   Radio,
   ListVideo,
+  Loader2,
 } from 'lucide-react'
 import { supabase, getTodayISO } from '../lib/supabase'
 
@@ -61,6 +62,18 @@ function mapVideoItem(item, fallbackChannel = '') {
   }
 }
 
+function appendUniqueVideos(existing, incoming) {
+  const seen = new Set(existing.map((v) => v.youtube_video_id))
+  const merged = [...existing]
+  for (const v of incoming) {
+    if (v.youtube_video_id && !seen.has(v.youtube_video_id)) {
+      seen.add(v.youtube_video_id)
+      merged.push(v)
+    }
+  }
+  return merged
+}
+
 export default function LecturesView({ lectures, onRefresh }) {
   const today = getTodayISO()
   const [selectedDate, setSelectedDate] = useState(today)
@@ -74,14 +87,17 @@ export default function LecturesView({ lectures, onRefresh }) {
   const [channelResults, setChannelResults] = useState([])
   const [playlists, setPlaylists] = useState([])
   const [activePlaylist, setActivePlaylist] = useState(null)
-  const [activeChannel, setActiveChannel] = useState(null) // enriched channel profile
+  const [activeChannel, setActiveChannel] = useState(null)
+  const [nextPageToken, setNextPageToken] = useState(null)
   const [searching, setSearching] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [selectedMap, setSelectedMap] = useState({})
   const [pasteUrl, setPasteUrl] = useState('')
   const [pasteTitle, setPasteTitle] = useState('')
   const [pasteChannel, setPasteChannel] = useState('')
   const [pasteType, setPasteType] = useState('recorded')
   const [plannerMsg, setPlannerMsg] = useState('')
+  const listRef = useRef(null)
 
   const ytApiKey = import.meta.env.VITE_YOUTUBE_API_KEY
 
@@ -113,68 +129,98 @@ export default function LecturesView({ lectures, onRefresh }) {
     }
   }
 
-  async function fetchChannelPlaylists(channelId) {
+  async function fetchChannelPlaylists(channelId, pageToken = null) {
     if (!ytApiKey || !channelId) return
-    setSearching(true)
+    if (pageToken) setLoadingMore(true)
+    else {
+      setSearching(true)
+      setActivePlaylist(null)
+      setSearchResults([])
+    }
     setPlannerMsg('')
-    setActivePlaylist(null)
     try {
-      const res = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&channelId=${channelId}&maxResults=20&key=${ytApiKey}`
-      )
+      const params = new URLSearchParams({
+        part: 'snippet,contentDetails',
+        channelId,
+        maxResults: '25',
+        key: ytApiKey,
+      })
+      if (pageToken) params.set('pageToken', pageToken)
+
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/playlists?${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error?.message || 'Could not load playlists')
+
       const list = (data.items || []).map((p) => ({
         id: p.id,
         title: decodeHtml(p.snippet?.title || ''),
         thumbnail_url: p.snippet?.thumbnails?.medium?.url || '',
         item_count: p.contentDetails?.itemCount || 0,
       }))
-      setPlaylists(list)
-      setSearchResults([])
-      if (list.length === 0) setPlannerMsg('No public playlists found for this channel.')
+      setPlaylists((prev) => (pageToken ? [...prev, ...list] : list))
+      setNextPageToken(data.nextPageToken || null)
+      if (!pageToken && list.length === 0) setPlannerMsg('No public playlists found for this channel.')
     } catch (err) {
       setPlannerMsg(err.message)
     } finally {
       setSearching(false)
+      setLoadingMore(false)
     }
   }
 
-  async function openPlaylist(pl) {
+  async function openPlaylist(pl, pageToken = null) {
     if (!ytApiKey) return
-    setSearching(true)
+    if (pageToken) setLoadingMore(true)
+    else {
+      setSearching(true)
+      setActivePlaylist(pl)
+      setSearchResults([])
+    }
     setPlannerMsg('')
-    setActivePlaylist(pl)
     try {
-      const res = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${pl.id}&maxResults=25&key=${ytApiKey}`
-      )
+      const params = new URLSearchParams({
+        part: 'snippet',
+        playlistId: pl.id,
+        maxResults: '25',
+        key: ytApiKey,
+      })
+      if (pageToken) params.set('pageToken', pageToken)
+
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error?.message || 'Could not load playlist videos')
+
       const videos = (data.items || [])
         .filter((i) => i.snippet?.resourceId?.videoId)
         .map((i) => mapVideoItem(i, activeChannel?.channel_name || ''))
-      setSearchResults(videos)
+      setSearchResults((prev) => (pageToken ? appendUniqueVideos(prev, videos) : videos))
+      setNextPageToken(data.nextPageToken || null)
     } catch (err) {
       setPlannerMsg(err.message)
     } finally {
       setSearching(false)
+      setLoadingMore(false)
     }
   }
 
-  async function fetchVideos({ query = '', channelId = null, filter = activeTab }) {
+  async function fetchVideos({ query = '', channelId = null, filter = activeTab, pageToken = null }) {
     if (!ytApiKey) {
       setPlannerMsg('Add VITE_YOUTUBE_API_KEY in .env to enable live search, or paste any YouTube URL below.')
       return
     }
-    setSearching(true)
+    if (pageToken) setLoadingMore(true)
+    else {
+      setSearching(true)
+      setActivePlaylist(null)
+      setNextPageToken(null)
+    }
     setPlannerMsg('')
-    setActivePlaylist(null)
+
     try {
       const params = new URLSearchParams({
         part: 'snippet',
         type: 'video',
-        maxResults: '12',
+        maxResults: '25',
         key: ytApiKey,
       })
 
@@ -185,6 +231,7 @@ export default function LecturesView({ lectures, onRefresh }) {
         params.set('q', query.trim())
       } else {
         setSearching(false)
+        setLoadingMore(false)
         return
       }
 
@@ -192,18 +239,22 @@ export default function LecturesView({ lectures, onRefresh }) {
       else if (filter === 'upcoming') params.set('eventType', 'upcoming')
       else if (filter === 'completed') params.set('eventType', 'completed')
 
+      if (pageToken) params.set('pageToken', pageToken)
+
       const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error?.message || 'YouTube search failed')
 
       const videos = (data.items || []).filter((i) => i.id?.videoId).map((i) => mapVideoItem(i))
-      setSearchResults(videos)
-      if (videos.length === 0) {
+      setSearchResults((prev) => (pageToken ? appendUniqueVideos(prev, videos) : videos))
+      setNextPageToken(data.nextPageToken || null)
+
+      if (!pageToken && videos.length === 0) {
         setPlannerMsg(`No ${filter === 'all' ? '' : filter + ' '}videos found right now.`)
       }
 
-      // Fetch matching channels when doing keyword search
-      if (!channelId && query.trim()) {
+      // Fetch matching channels only on the first page of a keyword search
+      if (!pageToken && !channelId && query.trim()) {
         const chParams = new URLSearchParams({
           part: 'snippet',
           type: 'channel',
@@ -222,13 +273,34 @@ export default function LecturesView({ lectures, onRefresh }) {
             }))
           )
         }
-      } else if (channelId) {
+      } else if (!pageToken && channelId) {
         setChannelResults([])
       }
     } catch (err) {
       setPlannerMsg(err.message)
     } finally {
       setSearching(false)
+      setLoadingMore(false)
+    }
+  }
+
+  function handleLoadMore() {
+    if (!nextPageToken || loadingMore || searching) return
+    if (activePlaylist) {
+      openPlaylist(activePlaylist, nextPageToken)
+    } else if (activeTab === 'playlists' && activeChannel) {
+      fetchChannelPlaylists(activeChannel.channel_id, nextPageToken)
+    } else if (activeChannel) {
+      fetchVideos({ channelId: activeChannel.channel_id, filter: activeTab, pageToken: nextPageToken })
+    } else if (searchQuery.trim()) {
+      fetchVideos({ query: searchQuery, channelId: null, filter: activeTab, pageToken: nextPageToken })
+    }
+  }
+
+  function handleListScroll(e) {
+    const el = e.currentTarget
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 140) {
+      handleLoadMore()
     }
   }
 
@@ -237,6 +309,7 @@ export default function LecturesView({ lectures, onRefresh }) {
     setActiveChannel(null)
     setPlaylists([])
     setActivePlaylist(null)
+    setNextPageToken(null)
     const nextFilter = activeTab === 'playlists' ? 'all' : activeTab
     setActiveTab(nextFilter)
     fetchVideos({ query: searchQuery, channelId: null, filter: nextFilter })
@@ -246,6 +319,7 @@ export default function LecturesView({ lectures, onRefresh }) {
     setActiveTab('all')
     setPlaylists([])
     setActivePlaylist(null)
+    setNextPageToken(null)
     setActiveChannel(channel)
     const [profile] = await Promise.all([
       fetchChannelDetails(channel.channel_id),
@@ -256,6 +330,7 @@ export default function LecturesView({ lectures, onRefresh }) {
 
   function changeTab(nextTab) {
     setActiveTab(nextTab)
+    setNextPageToken(null)
     if (nextTab === 'playlists' && activeChannel) {
       fetchChannelPlaylists(activeChannel.channel_id)
       return
@@ -353,7 +428,7 @@ export default function LecturesView({ lectures, onRefresh }) {
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Lectures &amp; YouTube Planner</h2>
           <p className="text-sm text-slate-500">
-            Clean YouTube-style search, channel pages, playlists &amp; Live/Upcoming tabs — zero home-feed distractions.
+            Clean YouTube-style search, channel pages, playlists &amp; infinite scroll — zero home-feed distractions.
           </p>
         </div>
         <button
@@ -368,7 +443,6 @@ export default function LecturesView({ lectures, onRefresh }) {
       {/* Distraction-free YouTube-Style Planner */}
       {plannerOpen && (
         <div className="card overflow-hidden border-slate-200 bg-white">
-          {/* Top Search Bar (YouTube pill style) */}
           <div className="p-4 border-b border-slate-100 bg-slate-50/70">
             <form onSubmit={runYouTubeSearch} className="flex gap-2 max-w-2xl mx-auto">
               <input
@@ -387,7 +461,6 @@ export default function LecturesView({ lectures, onRefresh }) {
             </form>
           </div>
 
-          {/* YouTube-Style Channel Header */}
           {activeChannel && (
             <div className="px-5 pt-5 pb-2 border-b border-slate-200 bg-white">
               <button
@@ -396,6 +469,7 @@ export default function LecturesView({ lectures, onRefresh }) {
                   setActiveChannel(null)
                   setPlaylists([])
                   setActivePlaylist(null)
+                  setNextPageToken(null)
                   setActiveTab('all')
                   if (searchQuery.trim()) fetchVideos({ query: searchQuery, channelId: null, filter: 'all' })
                 }}
@@ -447,7 +521,6 @@ export default function LecturesView({ lectures, onRefresh }) {
                 </div>
               </div>
 
-              {/* YouTube-Style Underline Tabs */}
               <div className="flex items-center gap-6 overflow-x-auto text-sm font-semibold">
                 {tabs.map((t) => {
                   const isActive = activeTab === t.id
@@ -472,7 +545,6 @@ export default function LecturesView({ lectures, onRefresh }) {
             </div>
           )}
 
-          {/* Search-mode Underline Tabs */}
           {!activeChannel && (
             <div className="px-5 pt-2 flex items-center gap-6 overflow-x-auto text-sm font-semibold border-b border-slate-200">
               {tabs.map((t) => {
@@ -497,7 +569,6 @@ export default function LecturesView({ lectures, onRefresh }) {
           )}
 
           <div className="p-5 space-y-5">
-            {/* Matching Channels Row (Search Mode) */}
             {channelResults.length > 0 && !activeChannel && (
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Channels</div>
@@ -519,7 +590,6 @@ export default function LecturesView({ lectures, onRefresh }) {
               </div>
             )}
 
-            {/* Playlist Grid (inside Channel -> Playlists tab) */}
             {activeTab === 'playlists' && activeChannel && !activePlaylist && playlists.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {playlists.map((pl) => (
@@ -547,7 +617,6 @@ export default function LecturesView({ lectures, onRefresh }) {
               </div>
             )}
 
-            {/* Active Playlist Header */}
             {activePlaylist && (
               <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs">
                 <span className="font-semibold text-slate-800">
@@ -558,6 +627,7 @@ export default function LecturesView({ lectures, onRefresh }) {
                   onClick={() => {
                     setActivePlaylist(null)
                     setSearchResults([])
+                    fetchChannelPlaylists(activeChannel.channel_id)
                   }}
                   className="text-indigo-600 font-semibold hover:underline"
                 >
@@ -566,9 +636,13 @@ export default function LecturesView({ lectures, onRefresh }) {
               </div>
             )}
 
-            {/* YouTube-Style Horizontal Video List Cards */}
+            {/* Infinite-Scroll YouTube-Style Video List */}
             {searchResults.length > 0 && (
-              <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+              <div
+                ref={listRef}
+                onScroll={handleListScroll}
+                className="space-y-3 max-h-[600px] overflow-y-auto pr-1"
+              >
                 {searchResults.map((v) => {
                   const ticked = Boolean(selectedMap[v.youtube_video_id])
                   return (
@@ -622,12 +696,37 @@ export default function LecturesView({ lectures, onRefresh }) {
                     </div>
                   )
                 })}
+
+                {loadingMore && (
+                  <div className="py-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Loading more videos...
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Load More Button (works for videos, playlists, and playlist items) */}
+            {nextPageToken && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={handleLoadMore}
+                  disabled={loadingMore}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition disabled:opacity-50"
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading...
+                    </>
+                  ) : (
+                    `Load More (${searchResults.length || playlists.length} shown)`
+                  )}
+                </button>
               </div>
             )}
 
             {plannerMsg && <p className="text-xs font-medium text-slate-600">{plannerMsg}</p>}
 
-            {/* Paste URL Fallback */}
             <div className="border-t border-slate-200 pt-4">
               <h4 className="text-xs font-semibold text-slate-700 mb-2">Or Paste Any YouTube Class URL</h4>
               <form onSubmit={handlePasteAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
