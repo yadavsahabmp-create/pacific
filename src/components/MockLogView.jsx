@@ -247,6 +247,10 @@ export default function MockLogView({ mocks, onRefresh, onOpenRedFlags }) {
   const [reasoning, setReasoning] = useState('')
   const [english, setEnglish] = useState('')
   const [gk, setGk] = useState('')
+  const [attempted, setAttempted] = useState('')
+  const [correctCount, setCorrectCount] = useState('')
+  const [wrongCount, setWrongCount] = useState('')
+  const [percentile, setPercentile] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -264,6 +268,10 @@ export default function MockLogView({ mocks, onRefresh, onOpenRedFlags }) {
       label: label.trim(),
       mock_date: mockDate,
       maths_marks: Number(maths) || 0,
+      attempted: attempted !== '' ? Number(attempted) : null,
+      correct_count: correctCount !== '' ? Number(correctCount) : null,
+      wrong_count: wrongCount !== '' ? Number(wrongCount) : null,
+      percentile: percentile !== '' ? Number(percentile) : null,
       reasoning_marks: Number(reasoning) || 0,
       english_marks: Number(english) || 0,
       gk_marks: Number(gk) || 0,
@@ -275,6 +283,7 @@ export default function MockLogView({ mocks, onRefresh, onOpenRedFlags }) {
       setReasoning('')
       setEnglish('')
       setGk('')
+      setAttempted(''); setCorrectCount(''); setWrongCount(''); setPercentile('')
       setMsg('Mock saved & matching Red Flag box automatically created!')
       await onRefresh()
     } else {
@@ -415,7 +424,16 @@ export default function MockLogView({ mocks, onRefresh, onOpenRedFlags }) {
                   <td className="px-4 py-3 text-right">{m.reasoning_marks}</td>
                   <td className="px-4 py-3 text-right">{m.english_marks}</td>
                   <td className="px-4 py-3 text-right">{m.gk_marks}</td>
-                  <td className="px-4 py-3 text-right font-bold text-indigo-700">{m.total_marks}</td>
+                  <td className="px-4 py-3 text-right font-bold text-indigo-700">
+                    <div>{m.total_marks}</div>
+                    {(m.attempted > 0 || m.percentile != null) && (
+                      <div className="text-[10px] font-medium text-slate-500 whitespace-nowrap">
+                        {m.attempted > 0 && m.correct_count != null ? `${Math.round((m.correct_count / m.attempted) * 100)}% acc` : ''}
+                        {m.attempted > 0 && m.correct_count != null && m.percentile != null ? ' · ' : ''}
+                        {m.percentile != null ? `${m.percentile}%ile` : ''}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-center whitespace-nowrap">
                     <button
                       onClick={onOpenRedFlags}

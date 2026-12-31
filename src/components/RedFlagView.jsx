@@ -70,6 +70,7 @@ export default function RedFlagView({ userId, redFlagBoxes, redFlagItems, syllab
   const [filterSubject, setFilterSubject] = useState('All')
   const [revFilter, setRevFilter] = useState('due') // due | upcoming | mastered | all
   const [expandedWeakKey, setExpandedWeakKey] = useState(null)
+  const [zoomImg, setZoomImg] = useState('')
 
   const boxById = useMemo(() => {
     const map = {}
@@ -271,7 +272,7 @@ export default function RedFlagView({ userId, redFlagBoxes, redFlagItems, syllab
       >
         {it.screenshot_url ? (
           <a href={it.screenshot_url} target="_blank" rel="noreferrer" className="block bg-slate-100">
-            <img src={it.screenshot_url} alt={it.chapter_name} className="w-full h-48 object-contain" />
+            <img onClick={() => setZoomImg(it.screenshot_url)} title="Tap to zoom" src={it.screenshot_url} alt={it.chapter_name} className="w-full h-48 object-contain cursor-zoom-in" />
           </a>
         ) : (
           <div className="h-24 bg-slate-100 flex items-center justify-center text-slate-400 text-xs gap-1.5">
@@ -355,6 +356,25 @@ export default function RedFlagView({ userId, redFlagBoxes, redFlagItems, syllab
 
   return (
     <div className="space-y-5">
+      {zoomImg && (
+        <div
+          onClick={() => setZoomImg('')}
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 cursor-zoom-out"
+        >
+          <img
+            src={zoomImg}
+            alt="Zoomed screenshot"
+            className="max-w-full max-h-[92vh] object-contain rounded-xl shadow-2xl"
+          />
+          <button
+            type="button"
+            onClick={() => setZoomImg('')}
+            className="absolute top-4 right-4 px-3.5 py-1.5 rounded-full bg-white/90 text-slate-900 text-xs font-bold shadow"
+          >
+            Close ✕
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Red Flag Section</h2>
