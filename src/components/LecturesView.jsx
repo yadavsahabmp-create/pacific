@@ -85,6 +85,43 @@ export default function LecturesView({ lectures, onRefresh }) {
   const [selectedDate, setSelectedDate] = useState(today)
   const [plannerOpen, setPlannerOpen] = useState(false)
   const [playingLecture, setPlayingLecture] = useState(null)
+  const [expandedPlId, setExpandedPlId] = useState(null)
+  const [plVideosMap, setPlVideosMap] = useState({})
+  const [plLoadingId, setPlLoadingId] = useState(null)
+  const [plActiveVideo, setPlActiveVideo] = useState({})
+
+  async function toggleSavedPlaylistVideos(lec) {
+    const rawId = String(lec.youtube_video_id || '').replace(/^pl_/, '')
+    if (expandedPlId === lec.id) {
+      setExpandedPlId(null)
+      return
+    }
+    setExpandedPlId(lec.id)
+    if (plVideosMap[rawId]) return
+    setPlLoadingId(lec.id)
+    try {
+      const res = await fetch(`/api/youtube?endpoint=playlistItems&part=snippet&maxResults=50&playlistId=${encodeURIComponent(rawId)}`)
+      const data = await res.json()
+      const items = (data?.items || [])
+        .map((it) => {
+          const sn = it.snippet || {}
+          const vid = sn.resourceId?.videoId
+          if (!vid) return null
+          return {
+            videoId: vid,
+            title: sn.title || 'Untitled Video',
+            thumb: sn.thumbnails?.default?.url || `https://i.ytimg.com/vi/${vid}/default.jpg`,
+            pos: (sn.position ?? 0) + 1,
+          }
+        })
+        .filter(Boolean)
+      setPlVideosMap((m) => ({ ...m, [rawId]: items }))
+    } catch {
+      setPlVideosMap((m) => ({ ...m, [rawId]: [] }))
+    } finally {
+      setPlLoadingId(null)
+    }
+  }
   const [syncingStatus, setSyncingStatus] = useState(false)
 
   // YouTube Planner states
@@ -978,7 +1015,9 @@ export default function LecturesView({ lectures, onRefresh }) {
                 <iframe
                   className="w-full h-full"
                   src={
-                    String(lec.youtube_video_id || '').startsWith('pl_')
+                    plActiveVideo[lec.id]
+                      ? `https://www.youtube.com/embed/${encodeURIComponent(plActiveVideo[lec.id])}?autoplay=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`
+                      : String(lec.youtube_video_id || '').startsWith('pl_')
                       ? `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(lec.youtube_video_id.slice(3))}&autoplay=1&rel=0`
                       : `https://www.youtube.com/embed/${encodeURIComponent(lec.youtube_video_id)}?autoplay=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`
                   }
