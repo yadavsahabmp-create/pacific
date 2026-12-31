@@ -1,0 +1,82 @@
+name: Monthly Supabase Backup
+
+on:
+  schedule:
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Export Pacific Supabase tables to CSV & JSON
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - << 'PYEOF'
+          import csv, json, os, urllib.request
+          from datetime import datetime, timezone
+
+          url = os.environ["SUPABASE_URL"].rstrip("/")
+          key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+          if not url or not key:
+              raise SystemExit("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in GitHub Secrets.")
+
+          tables = [
+              "profiles", "syllabus_progress", "mock_logs", "red_flag_items",
+              "focus_sessions", "lectures", "daily_drills", "group_messages",
+          ]
+          stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+          out_dir = f"pacific-backup-{stamp}"
+          os.makedirs(out_dir, exist_ok=True)
+          headers = {"apikey": key, "Authorization": f"Bearer {key}", "Accept": "application/json", "Range-Unit": "items"}
+          summary = {"backup_date_utc": stamp, "tables": {}}
+
+          for table in tables:
+              rows, offset, page_size = [], 0, 1000
+              while True:
+                  req_headers = dict(headers)
+                  req_headers["Range"] = f"{offset}-{offset + page_size - 1}"
+                  req = urllib.request.Request(f"{url}/rest/v1/{table}?select=*", headers=req_headers, method="GET")
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as resp:
+                          batch = json.loads(resp.read().decode("utf-8"))
+                  except Exception as e:
+                      print(f"Skipping {table} ({e})")
+                      summary["tables"][table] = f"error: {e}"
+                      batch = None
+                      break
+                  if not isinstance(batch, list) or len(batch) == 0:
+                      break
+                  rows.extend(batch)
+                  if len(batch) < page_size:
+                      break
+                  offset += page_size
+              if batch is None:
+                  continue
+              summary["tables"][table] = len(rows)
+              with open(f"{out_dir}/{table}.json", "w", encoding="utf-8") as jf:
+                  json.dump(rows, jf, ensure_ascii=False, indent=2)
+              if rows:
+                  all_keys = list(dict.fromkeys(k for r in rows for k in r.keys()))
+                  with open(f"{out_dir}/{table}.csv", "w", encoding="utf-8", newline="") as cf:
+                      w = csv.DictWriter(cf, fieldnames=all_keys)
+                      w.writeheader()
+                      for r in rows:
+                          w.writerow({k: (json.dumps(r.get(k), ensure_ascii=False) if isinstance(r.get(k), (dict, list)) else r.get(k)) for k in all_keys})
+              print(f"Exported {table}: {len(rows)} rows")
+
+          with open(f"{out_dir}/summary.json", "w", encoding="utf-8") as sf:
+              json.dump(summary, sf, indent=2)
+          PYEOF
+
+      - name: Upload GitHub Actions backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacific-supabase-backup-${{ github.run_id }}
+          path: pacific-backup-*
+          retention-days: 90

@@ -1,3 +1,4 @@
+import WeeklyReportModal from './WeeklyReportModal'
 import AvatarCropModal from './AvatarCropModal'
 import React, { useEffect, useState } from 'react'
 import {
@@ -61,6 +62,7 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
   const [avatarColor, setAvatarColor] = useState('#1d5a73')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [cropSrc, setCropSrc] = useState('')
+  const [showReport, setShowReport] = useState(false)
   const [memberSince, setMemberSince] = useState('')
 
   const [stats, setStats] = useState({
@@ -255,6 +257,14 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {showReport && (
+        <WeeklyReportModal
+          user={user}
+          profileInfo={{ display_name: displayName, handle, avatar_color: avatarColor, avatar_url: avatarUrl }}
+          streak={streak}
+          onClose={() => setShowReport(false)}
+        />
+      )}
       {cropSrc && (
         <AvatarCropModal
           imageSrc={cropSrc}
@@ -295,7 +305,15 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
           </div>
         </div>
 
-        {onSignOut && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowReport(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition"
+          >
+            <ClipboardList className="w-3.5 h-3.5" /> Weekly Report (PDF)
+          </button>
+          {onSignOut && (
           <button
             type="button"
             onClick={onSignOut}
@@ -304,6 +322,7 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
             <LogOut className="w-3.5 h-3.5" /> Sign Out
           </button>
         )}
+        </div>
       </div>
 
       {/* Main Grid: Edit Profile Form + Study History Stats */}
