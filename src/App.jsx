@@ -1,3 +1,4 @@
+import StreakBoardSection from './components/StreakBoardSection'
 import { User } from 'lucide-react'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -37,7 +38,7 @@ const NAV_ITEMS = [
   { id: 'focus', label: 'Focus Lock', icon: Timer },
   { id: 'drill', label: 'Drill & DEST', icon: Keyboard },
   { id: 'lectures', label: 'Lectures', icon: PlaySquare },
-  { id: 'group', label: 'Group', icon: Users },
+  { id: 'group', label: 'Discuss Group', icon: Users },
 ]
 
 function computeStreak(sessions) {
@@ -248,6 +249,7 @@ export default function App() {
         ) : (
           <>
             {activeTab === 'home' && (
+              <div className="space-y-8">
               <Dashboard
                 userEmail={session.user.email}
                 syllabus={syllabus}
@@ -257,6 +259,8 @@ export default function App() {
                 lectures={lectures}
                 onNavigate={setActiveTab}
               />
+              <StreakBoardSection userId={session.user.id} />
+            </div>
             )}
             {activeTab === 'calendar' && (
               <CalendarView mocks={mocks} focusSessions={focusSessions} lectures={lectures} />
