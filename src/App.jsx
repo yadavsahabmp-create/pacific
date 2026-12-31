@@ -66,6 +66,16 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [profileInfo, setProfileInfo] = useState(null)
+
+  useEffect(() => {
+    if (!session?.user?.id) { setProfileInfo(null); return }
+    supabase
+      .from('profiles')
+      .select('display_name, handle, avatar_color')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+      .then(({ data }) => { if (data) setProfileInfo(data) })
+  }, [session?.user?.id])
   const [activeTab, setActiveTab] = useState('home')
   const [dataLoading, setDataLoading] = useState(false)
 
@@ -155,16 +165,6 @@ export default function App() {
     )
   }
 
-
-  useEffect(() => {
-    if (!session?.user?.id) { setProfileInfo(null); return }
-    supabase
-      .from('profiles')
-      .select('display_name, handle, avatar_color')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-      .then(({ data }) => { if (data) setProfileInfo(data) })
-  }, [session?.user?.id])
 
   if (!session) return <AuthView />
 
