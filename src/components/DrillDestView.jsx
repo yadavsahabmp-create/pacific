@@ -256,8 +256,11 @@ export default function DrillDestView() {
   }
 
   const visibleQuestions = useMemo(() => {
-    if (subjectFilter === 'All') return drill.questions
-    return drill.questions.filter((q) => normalizeSubject(q.subject) === subjectFilter)
+    const order = { Maths: 0, Reasoning: 1, English: 2, 'GK & GS': 3 }
+    const list = subjectFilter === 'All'
+      ? [...drill.questions].sort((a, b) => (order[normalizeSubject(a.subject)] ?? 9) - (order[normalizeSubject(b.subject)] ?? 9))
+      : drill.questions.filter((q) => normalizeSubject(q.subject) === subjectFilter)
+    return list
   }, [drill.questions, subjectFilter])
 
   const scoreSummary = useMemo(() => {
@@ -415,23 +418,25 @@ export default function DrillDestView() {
             )}
           </div>
 
-          {drill.readingPassage?.text && (subjectFilter === 'All' || subjectFilter === 'English') && (
-            <div className="card p-5 bg-indigo-50/40 border-indigo-200 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-indigo-700">
-                <BookOpen className="w-4 h-4" /> Reading Comprehension Passage — {drill.readingPassage.title}
-              </div>
-              <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
-                {drill.readingPassage.text}
-              </p>
-            </div>
-          )}
-
           {visibleQuestions.map((q, idx) => {
+            const firstEnglishIdx = visibleQuestions.findIndex((item) => normalizeSubject(item.subject) === 'English')
+            const showRcHere = Boolean(drill.readingPassage?.text) && idx === firstEnglishIdx
             const picked = answers[q.id]
             const isCorrect = picked === q.answerIndex
             const svgMarkup = safeSvgMarkup(q.svgDiagram)
             return (
-              <div key={q.id} className="card p-5 space-y-3">
+              <React.Fragment key={q.id}>
+                {showRcHere && (
+                  <div className="card p-5 bg-indigo-50/40 border-indigo-200 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-indigo-700">
+                      <BookOpen className="w-4 h-4" /> Reading Comprehension Passage — {drill.readingPassage.title}
+                    </div>
+                    <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+                      {drill.readingPassage.text}
+                    </p>
+                  </div>
+                )}
+                <div className="card p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">
                     Q{idx + 1} · {q.subject}
@@ -487,7 +492,8 @@ export default function DrillDestView() {
                     <MathText text={q.explanation} />
                   </div>
                 )}
-              </div>
+                </div>
+              </React.Fragment>
             )
           })}
 
