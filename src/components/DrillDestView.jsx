@@ -237,7 +237,7 @@ export default function DrillDestView() {
             date: today,
             sourceLabel: row.source_label || 'Daily Auto-Generated (Ready Instant)',
           }
-          setDrill(prepared)
+          setDrill(cleanDrillPayload(prepared, today))
           saveLocal(prepared)
           setAnswers({})
           setShowResults(false)
@@ -314,7 +314,7 @@ export default function DrillDestView() {
         })(),
         destPassage: egdOk && egdData?.destPassage?.text ? egdData.destPassage : drill.destPassage,
       }
-      setDrill(nextDrill)
+      setDrill(cleanDrillPayload(nextDrill, today))
       saveLocal(nextDrill)
       setAnswers({})
       setShowResults(false)
@@ -456,6 +456,26 @@ export default function DrillDestView() {
     } finally {
       setSendingRF(false)
     }
+  }
+
+
+  function cleanDrillPayload(rawDrill, dateStr) {
+    if (!rawDrill || !Array.isArray(rawDrill.questions)) return rawDrill
+    const seen = new Set()
+    const deduped = rawDrill.questions.filter((q) => {
+      if (!q || !q.id || seen.has(q.id)) return false
+      seen.add(q.id)
+      return true
+    })
+    const dStr = dateStr || rawDrill.date || today
+    const day = new Date(`${dStr}T00:00:00Z`).getUTCDay()
+    const dayMap = { 1: 'Maths', 2: 'Reasoning', 3: 'English', 4: 'GK & GS' }
+    const expected = dayMap[day]
+    const filtered = expected
+      ? deduped.filter((q) => normalizeSubject(q.subject) === expected)
+      : deduped
+    const pool = filtered.length >= 20 ? filtered : deduped
+    return { ...rawDrill, questions: pool.slice(0, 25) }
   }
 
   const scoreSummary = useMemo(() => {
@@ -730,7 +750,7 @@ export default function DrillDestView() {
             </div>
           )}
 
-          {visibleQuestions.map((q, idx) => {
+          {visibleQuestions.slice(0, 25).map((q, idx) => {
             const firstEnglishIdx = visibleQuestions.findIndex((item) => normalizeSubject(item.subject) === 'English')
             const firstRcIdx = visibleQuestions.findIndex((item) => {
               if (normalizeSubject(item.subject) !== 'English') return false
