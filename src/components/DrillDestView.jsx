@@ -171,7 +171,7 @@ export default function DrillDestView() {
         if (cached) {
           const parsed = JSON.parse(cached)
           if (parsed?.questions?.length) {
-            setDrill(parsed)
+            setDrill(cleanDrillPayload(parsed, selectedDate || today))
             setHistoryNotice(`Viewing saved drill from ${newDate} (read-only review).`)
             return
           }
@@ -189,7 +189,7 @@ export default function DrillDestView() {
             date: newDate,
             sourceLabel: row.source_label || row.payload.sourceLabel || 'Saved Daily Drill',
           }
-          setDrill(loaded)
+          setDrill(cleanDrillPayload(loaded, selectedDate || today))
           try {
             localStorage.setItem(`pacific_drill_${newDate}`, JSON.stringify(loaded))
           } catch {}
@@ -211,7 +211,7 @@ export default function DrillDestView() {
         if (cached) {
           const parsed = JSON.parse(cached)
           if (parsed?.questions?.length >= 10) {
-            setDrill(parsed)
+            setDrill(cleanDrillPayload(parsed, selectedDate || today))
             return
           }
         }
@@ -258,7 +258,7 @@ export default function DrillDestView() {
     if (fresh && !solvedCurrentSet) {
       const answeredCount = Object.keys(answers).length
       setLockNotice(
-        `Finish today’s set first! You’ve answered ${answeredCount}/${drill.questions.length} questions — submit with Check Answers to unlock a new practice set.`
+        `Finish today’s set first! You’ve answered ${answeredCount}/${Math.min(drill.questions.length, 25)} questions — submit with Check Answers to unlock a new practice set.`
       )
       return
     }
@@ -486,7 +486,7 @@ export default function DrillDestView() {
       if (answers[q.id] === q.answerIndex) correct++
       else wrong++
     }
-    const total = drill.questions.length
+    const total = Math.min(drill.questions.length, 25)
     const attempted = correct + wrong
     const marks = correct * 2 - wrong * 0.5
     const maxMarks = total * 2
@@ -580,7 +580,7 @@ export default function DrillDestView() {
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Daily Drill &amp; DEST Simulator</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Date: <b>{drill.date}</b> · {drill.questions.length} questions ·{' '}
+            Date: <b>{drill.date}</b> · {Math.min(drill.questions.length, 25)} questions ·{' '}
             <span className="font-medium text-indigo-700">{drill.sourceLabel}</span>
           </p>
         </div>
@@ -641,7 +641,7 @@ export default function DrillDestView() {
             subTab === 'drill' ? 'bg-white shadow text-slate-900' : 'text-slate-600'
           }`}
         >
-          <Zap className="w-4 h-4 text-amber-500" /> Mixed Daily Drill ({drill.questions.length})
+          <Zap className="w-4 h-4 text-amber-500" /> Mixed Daily Drill ({Math.min(drill.questions.length, 25)})
         </button>
         <button
           onClick={() => setSubTab('dest')}
@@ -660,7 +660,7 @@ export default function DrillDestView() {
               {SUBJECT_FILTERS.map((sf) => {
                 const count =
                   sf === 'All'
-                    ? drill.questions.length
+                    ? Math.min(drill.questions.length, 25)
                     : drill.questions.filter((q) => normalizeSubject(q.subject) === sf).length
                 return (
                   <button
@@ -919,7 +919,7 @@ export default function DrillDestView() {
               onClick={handleCheckAnswers}
               className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
             >
-              Check Answers ({Object.keys(answers).length}/{drill.questions.length} answered)
+              Check Answers ({Object.keys(answers).length}/{Math.min(drill.questions.length, 25)} answered)
             </button>
           </div>
         </div>
