@@ -159,6 +159,8 @@ export default async function handler(req, res) {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: isFresh ? 0.85 : 0.65,
+            maxOutputTokens: 8192,
+            responseMimeType: 'application/json',
             responseMimeType: 'application/json',
           },
         }),
@@ -167,7 +169,7 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       const errText = await response.text()
-      return res.status(502).json({ error: 'Gemini API failed', details: errText })
+      return res.status(502).json({ error: err?.message || 'Gemini API failed', details: errText })
     }
 
     const data = await response.json()
