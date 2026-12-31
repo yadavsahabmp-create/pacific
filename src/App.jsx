@@ -165,7 +165,7 @@ export default function App() {
             SSC
           </div>
           <div>
-            <div className="font-bold text-sm text-slate-900 leading-tight">Pacific</div>
+            <img src="/pacific-logo.png" alt="Pacific" className="h-7 w-auto object-contain mb-0.5" />
             <div className="text-[11px] text-slate-500">SSC Study Panel v1</div>
           </div>
         </div>
