@@ -456,6 +456,49 @@ export default function DrillDestView() {
     return { correct, wrong, skipped: total - attempted, attempted, marks, maxMarks, accuracy, total }
   }, [answers, drill.questions])
 
+  // Track elapsed time & auto-save summary score to leaderboard on submit
+  const drillStartRef = React.useRef(Date.now())
+  useEffect(() => {
+    if (!showResults) {
+      drillStartRef.current = Date.now()
+      return
+    }
+    const totalQ = drill.questions?.length || 0
+    if (totalQ === 0) return
+    const correct = scoreSummary.correct || 0
+    const wrong = scoreSummary.wrong || 0
+    const attempted = correct + wrong
+    if (attempted === 0) return
+    const score = Number((correct * 2 - wrong * 0.5).toFixed(2))
+    const maxMarks = totalQ * 2
+    const accuracy = Number(((correct / attempted) * 100).toFixed(1))
+    const timeTakenSec = Math.max(1, Math.round((Date.now() - drillStartRef.current) / 1000))
+    const drillDate = selectedDate || today
+
+    ;(async () => {
+      try {
+        const { data } = await supabase.auth.getUser()
+        const uid = data?.user?.id
+        if (!uid) return
+        await supabase.from('daily_drill_scores').upsert(
+          {
+            user_id: uid,
+            drill_date: drillDate,
+            score,
+            max_marks: maxMarks,
+            attempted,
+            correct_count: correct,
+            wrong_count: wrong,
+            accuracy,
+            time_taken_sec: timeTakenSec,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id,drill_date' }
+        )
+      } catch {}
+    })()
+  }, [showResults])
+
   const targetText = drill.destPassage.text
   const stats = useMemo(() => {
     const elapsedMin = Math.max((durationMin * 60 - timeLeft) / 60, 1 / 60)
