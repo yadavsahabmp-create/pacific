@@ -1,0 +1,779 @@
+import React, { useMemo, useState } from 'react'
+import {
+  Plus,
+  Search,
+  CheckSquare,
+  Square,
+  Play,
+  ExternalLink,
+  Trash2,
+  CheckCircle2,
+  X,
+  ArrowLeft,
+  Radio,
+  ListVideo,
+} from 'lucide-react'
+import { supabase, getTodayISO } from '../lib/supabase'
+
+// Decode HTML entities returned by YouTube API (e.g., Ma&#39;am -> Ma'am, &amp; -> &)
+function decodeHtml(str = '') {
+  if (!str) return ''
+  const txt = document.createElement('textarea')
+  txt.innerHTML = str
+  return txt.value
+}
+
+function formatCompact(n) {
+  const num = Number(n) || 0
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2).replace(/\.00$/, '')}M`
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}K`
+  return String(num)
+}
+
+function extractYouTubeId(url) {
+  const s = url.trim()
+  const patterns = [
+    /(?:v=|\/embed\/|youtu\.be\/|\/live\/)([A-Za-z0-9_-]{11})/,
+    /^([A-Za-z0-9_-]{11})$/,
+  ]
+  for (const re of patterns) {
+    const m = s.match(re)
+    if (m) return m[1]
+  }
+  return null
+}
+
+function mapVideoItem(item, fallbackChannel = '') {
+  const liveStatus = item.snippet?.liveBroadcastContent
+  const videoId = item.id?.videoId || item.snippet?.resourceId?.videoId
+  return {
+    youtube_video_id: videoId,
+    channel_id: item.snippet?.channelId || '',
+    title: decodeHtml(item.snippet?.title || ''),
+    description: decodeHtml(item.snippet?.description || ''),
+    channel_name: decodeHtml(item.snippet?.channelTitle || fallbackChannel),
+    thumbnail_url:
+      item.snippet?.thumbnails?.medium?.url ||
+      item.snippet?.thumbnails?.high?.url ||
+      item.snippet?.thumbnails?.default?.url ||
+      '',
+    video_type: liveStatus === 'live' ? 'live' : liveStatus === 'upcoming' ? 'upcoming' : 'recorded',
+  }
+}
+
+export default function LecturesView({ lectures, onRefresh }) {
+  const today = getTodayISO()
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [plannerOpen, setPlannerOpen] = useState(false)
+  const [playingLecture, setPlayingLecture] = useState(null)
+
+  // YouTube Planner states
+  const [searchQuery, setSearchQuery] = useState('')
+  const [activeTab, setActiveTab] = useState('all') // all | live | upcoming | completed | playlists
+  const [searchResults, setSearchResults] = useState([])
+  const [channelResults, setChannelResults] = useState([])
+  const [playlists, setPlaylists] = useState([])
+  const [activePlaylist, setActivePlaylist] = useState(null)
+  const [activeChannel, setActiveChannel] = useState(null) // enriched channel profile
+  const [searching, setSearching] = useState(false)
+  const [selectedMap, setSelectedMap] = useState({})
+  const [pasteUrl, setPasteUrl] = useState('')
+  const [pasteTitle, setPasteTitle] = useState('')
+  const [pasteChannel, setPasteChannel] = useState('')
+  const [pasteType, setPasteType] = useState('recorded')
+  const [plannerMsg, setPlannerMsg] = useState('')
+
+  const ytApiKey = import.meta.env.VITE_YOUTUBE_API_KEY
+
+  const lecturesForDate = useMemo(() => {
+    return lectures.filter((l) => l.lecture_date === selectedDate)
+  }, [lectures, selectedDate])
+
+  async function fetchChannelDetails(channelId) {
+    if (!ytApiKey || !channelId) return null
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${channelId}&key=${ytApiKey}`
+      )
+      const data = await res.json()
+      const ch = data.items?.[0]
+      if (!ch) return null
+      return {
+        channel_id: ch.id,
+        channel_name: decodeHtml(ch.snippet?.title || ''),
+        handle: ch.snippet?.customUrl || '',
+        description: decodeHtml(ch.snippet?.description || ''),
+        thumbnail_url:
+          ch.snippet?.thumbnails?.medium?.url || ch.snippet?.thumbnails?.default?.url || '',
+        subscribers: ch.statistics?.subscriberCount,
+        video_count: ch.statistics?.videoCount,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  async function fetchChannelPlaylists(channelId) {
+    if (!ytApiKey || !channelId) return
+    setSearching(true)
+    setPlannerMsg('')
+    setActivePlaylist(null)
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&channelId=${channelId}&maxResults=20&key=${ytApiKey}`
+      )
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error?.message || 'Could not load playlists')
+      const list = (data.items || []).map((p) => ({
+        id: p.id,
+        title: decodeHtml(p.snippet?.title || ''),
+        thumbnail_url: p.snippet?.thumbnails?.medium?.url || '',
+        item_count: p.contentDetails?.itemCount || 0,
+      }))
+      setPlaylists(list)
+      setSearchResults([])
+      if (list.length === 0) setPlannerMsg('No public playlists found for this channel.')
+    } catch (err) {
+      setPlannerMsg(err.message)
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  async function openPlaylist(pl) {
+    if (!ytApiKey) return
+    setSearching(true)
+    setPlannerMsg('')
+    setActivePlaylist(pl)
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${pl.id}&maxResults=25&key=${ytApiKey}`
+      )
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error?.message || 'Could not load playlist videos')
+      const videos = (data.items || [])
+        .filter((i) => i.snippet?.resourceId?.videoId)
+        .map((i) => mapVideoItem(i, activeChannel?.channel_name || ''))
+      setSearchResults(videos)
+    } catch (err) {
+      setPlannerMsg(err.message)
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  async function fetchVideos({ query = '', channelId = null, filter = activeTab }) {
+    if (!ytApiKey) {
+      setPlannerMsg('Add VITE_YOUTUBE_API_KEY in .env to enable live search, or paste any YouTube URL below.')
+      return
+    }
+    setSearching(true)
+    setPlannerMsg('')
+    setActivePlaylist(null)
+    try {
+      const params = new URLSearchParams({
+        part: 'snippet',
+        type: 'video',
+        maxResults: '12',
+        key: ytApiKey,
+      })
+
+      if (channelId) {
+        params.set('channelId', channelId)
+        params.set('order', 'date')
+      } else if (query.trim()) {
+        params.set('q', query.trim())
+      } else {
+        setSearching(false)
+        return
+      }
+
+      if (filter === 'live') params.set('eventType', 'live')
+      else if (filter === 'upcoming') params.set('eventType', 'upcoming')
+      else if (filter === 'completed') params.set('eventType', 'completed')
+
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error?.message || 'YouTube search failed')
+
+      const videos = (data.items || []).filter((i) => i.id?.videoId).map((i) => mapVideoItem(i))
+      setSearchResults(videos)
+      if (videos.length === 0) {
+        setPlannerMsg(`No ${filter === 'all' ? '' : filter + ' '}videos found right now.`)
+      }
+
+      // Fetch matching channels when doing keyword search
+      if (!channelId && query.trim()) {
+        const chParams = new URLSearchParams({
+          part: 'snippet',
+          type: 'channel',
+          maxResults: '4',
+          q: query.trim(),
+          key: ytApiKey,
+        })
+        const chRes = await fetch(`https://www.googleapis.com/youtube/v3/search?${chParams.toString()}`)
+        const chData = await chRes.json()
+        if (chRes.ok) {
+          setChannelResults(
+            (chData.items || []).map((c) => ({
+              channel_id: c.id.channelId,
+              channel_name: decodeHtml(c.snippet?.channelTitle || ''),
+              thumbnail_url: c.snippet?.thumbnails?.default?.url || '',
+            }))
+          )
+        }
+      } else if (channelId) {
+        setChannelResults([])
+      }
+    } catch (err) {
+      setPlannerMsg(err.message)
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  function runYouTubeSearch(e) {
+    e.preventDefault()
+    setActiveChannel(null)
+    setPlaylists([])
+    setActivePlaylist(null)
+    const nextFilter = activeTab === 'playlists' ? 'all' : activeTab
+    setActiveTab(nextFilter)
+    fetchVideos({ query: searchQuery, channelId: null, filter: nextFilter })
+  }
+
+  async function openChannel(channel) {
+    setActiveTab('all')
+    setPlaylists([])
+    setActivePlaylist(null)
+    setActiveChannel(channel)
+    const [profile] = await Promise.all([
+      fetchChannelDetails(channel.channel_id),
+      fetchVideos({ channelId: channel.channel_id, filter: 'all' }),
+    ])
+    if (profile) setActiveChannel(profile)
+  }
+
+  function changeTab(nextTab) {
+    setActiveTab(nextTab)
+    if (nextTab === 'playlists' && activeChannel) {
+      fetchChannelPlaylists(activeChannel.channel_id)
+      return
+    }
+    if (activeChannel) {
+      fetchVideos({ channelId: activeChannel.channel_id, filter: nextTab })
+    } else if (searchQuery.trim()) {
+      fetchVideos({ query: searchQuery, channelId: null, filter: nextTab })
+    }
+  }
+
+  async function toggleTickAndAdd(video) {
+    if (selectedMap[video.youtube_video_id]) return
+    const { error } = await supabase.from('lectures').upsert(
+      {
+        lecture_date: today,
+        youtube_video_id: video.youtube_video_id,
+        title: video.title,
+        channel_name: video.channel_name,
+        thumbnail_url: video.thumbnail_url,
+        video_type: video.video_type,
+      },
+      { onConflict: 'user_id,lecture_date,youtube_video_id' }
+    )
+    if (!error) {
+      setSelectedMap((m) => ({ ...m, [video.youtube_video_id]: true }))
+      setSelectedDate(today)
+      await onRefresh()
+    } else {
+      setPlannerMsg(error.message)
+    }
+  }
+
+  async function handlePasteAdd(e) {
+    e.preventDefault()
+    const vid = extractYouTubeId(pasteUrl)
+    if (!vid) {
+      setPlannerMsg('Please paste a valid YouTube video/live URL (e.g., https://youtu.be/...).')
+      return
+    }
+    const { error } = await supabase.from('lectures').upsert(
+      {
+        lecture_date: today,
+        youtube_video_id: vid,
+        title: pasteTitle.trim() || `YouTube Class (${vid})`,
+        channel_name: pasteChannel.trim() || 'YouTube Creator',
+        thumbnail_url: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`,
+        video_type: pasteType,
+      },
+      { onConflict: 'user_id,lecture_date,youtube_video_id' }
+    )
+    if (!error) {
+      setPasteUrl('')
+      setPasteTitle('')
+      setPasteChannel('')
+      setSelectedDate(today)
+      setPlannerMsg('Added to today’s Lectures!')
+      await onRefresh()
+    } else {
+      setPlannerMsg(error.message)
+    }
+  }
+
+  async function toggleWatched(lec) {
+    await supabase.from('lectures').update({ is_watched: !lec.is_watched }).eq('id', lec.id)
+    await onRefresh()
+  }
+
+  async function deleteLecture(lec) {
+    await supabase.from('lectures').delete().eq('id', lec.id)
+    if (playingLecture?.id === lec.id) setPlayingLecture(null)
+    await onRefresh()
+  }
+
+  const tabs = activeChannel
+    ? [
+        { id: 'all', label: 'Videos' },
+        { id: 'live', label: 'Live' },
+        { id: 'upcoming', label: 'Upcoming' },
+        { id: 'completed', label: 'Past Live' },
+        { id: 'playlists', label: 'Playlists' },
+      ]
+    : [
+        { id: 'all', label: 'All Videos' },
+        { id: 'live', label: 'Live Now' },
+        { id: 'upcoming', label: 'Upcoming' },
+        { id: 'completed', label: 'Past Live' },
+      ]
+
+  const hasLiveInResults = searchResults.some((v) => v.video_type === 'live')
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Lectures &amp; YouTube Planner</h2>
+          <p className="text-sm text-slate-500">
+            Clean YouTube-style search, channel pages, playlists &amp; Live/Upcoming tabs — zero home-feed distractions.
+          </p>
+        </div>
+        <button
+          onClick={() => setPlannerOpen((o) => !o)}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition"
+        >
+          {plannerOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {plannerOpen ? 'Close Planner' : 'ADD Class'}
+        </button>
+      </div>
+
+      {/* Distraction-free YouTube-Style Planner */}
+      {plannerOpen && (
+        <div className="card overflow-hidden border-slate-200 bg-white">
+          {/* Top Search Bar (YouTube pill style) */}
+          <div className="p-4 border-b border-slate-100 bg-slate-50/70">
+            <form onSubmit={runYouTubeSearch} className="flex gap-2 max-w-2xl mx-auto">
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search teacher, channel or class (e.g., Testbook, Krati Mam)"
+                className="flex-1 rounded-full border border-slate-300 px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="submit"
+                disabled={searching}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shrink-0"
+              >
+                <Search className="w-4 h-4" /> {searching ? '...' : 'Search'}
+              </button>
+            </form>
+          </div>
+
+          {/* YouTube-Style Channel Header */}
+          {activeChannel && (
+            <div className="px-5 pt-5 pb-2 border-b border-slate-200 bg-white">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveChannel(null)
+                  setPlaylists([])
+                  setActivePlaylist(null)
+                  setActiveTab('all')
+                  if (searchQuery.trim()) fetchVideos({ query: searchQuery, channelId: null, filter: 'all' })
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-4"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Back to Search
+              </button>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-4">
+                <div className="relative shrink-0">
+                  <div
+                    className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full p-0.5 ${
+                      hasLiveInResults ? 'bg-gradient-to-tr from-rose-500 to-pink-500' : 'bg-slate-200'
+                    }`}
+                  >
+                    <img
+                      src={activeChannel.thumbnail_url || 'https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144.png'}
+                      alt={activeChannel.channel_name}
+                      className="w-full h-full rounded-full object-cover bg-white border-2 border-white"
+                    />
+                  </div>
+                  {hasLiveInResults && (
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-600 text-white tracking-wider">
+                      LIVE
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1">
+                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
+                    {activeChannel.channel_name}
+                  </h3>
+                  <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                    {activeChannel.handle && <span className="font-medium text-slate-700">{activeChannel.handle}</span>}
+                    {activeChannel.subscribers && <span>• {formatCompact(activeChannel.subscribers)} subscribers</span>}
+                    {activeChannel.video_count && <span>• {formatCompact(activeChannel.video_count)} videos</span>}
+                  </div>
+                  {activeChannel.description && (
+                    <p className="text-xs text-slate-600 line-clamp-2 max-w-2xl">{activeChannel.description}</p>
+                  )}
+                  <a
+                    href={`https://www.youtube.com/channel/${activeChannel.channel_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline pt-1"
+                  >
+                    Open on YouTube <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </div>
+
+              {/* YouTube-Style Underline Tabs */}
+              <div className="flex items-center gap-6 overflow-x-auto text-sm font-semibold">
+                {tabs.map((t) => {
+                  const isActive = activeTab === t.id
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => changeTab(t.id)}
+                      className={`pb-2.5 whitespace-nowrap border-b-2 transition inline-flex items-center gap-1.5 ${
+                        isActive
+                          ? 'border-slate-900 text-slate-900'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {t.id === 'live' && <Radio className="w-3.5 h-3.5 text-rose-600" />}
+                      {t.id === 'playlists' && <ListVideo className="w-3.5 h-3.5" />}
+                      {t.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Search-mode Underline Tabs */}
+          {!activeChannel && (
+            <div className="px-5 pt-2 flex items-center gap-6 overflow-x-auto text-sm font-semibold border-b border-slate-200">
+              {tabs.map((t) => {
+                const isActive = activeTab === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => changeTab(t.id)}
+                    className={`pb-2.5 whitespace-nowrap border-b-2 transition inline-flex items-center gap-1.5 ${
+                      isActive
+                        ? 'border-slate-900 text-slate-900'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {t.id === 'live' && <Radio className="w-3.5 h-3.5 text-rose-600" />}
+                    {t.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="p-5 space-y-5">
+            {/* Matching Channels Row (Search Mode) */}
+            {channelResults.length > 0 && !activeChannel && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Channels</div>
+                <div className="flex flex-wrap gap-2">
+                  {channelResults.map((ch) => (
+                    <button
+                      key={ch.channel_id}
+                      type="button"
+                      onClick={() => openChannel(ch)}
+                      className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-full pl-1.5 pr-3.5 py-1 text-xs font-semibold text-slate-800 transition"
+                    >
+                      {ch.thumbnail_url && (
+                        <img src={ch.thumbnail_url} alt={ch.channel_name} className="w-6 h-6 rounded-full object-cover" />
+                      )}
+                      <span>{ch.channel_name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Playlist Grid (inside Channel -> Playlists tab) */}
+            {activeTab === 'playlists' && activeChannel && !activePlaylist && playlists.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {playlists.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => openPlaylist(pl)}
+                    className="text-left group border border-slate-200 rounded-xl overflow-hidden hover:border-slate-400 transition bg-white"
+                  >
+                    <div className="relative aspect-video bg-slate-100">
+                      {pl.thumbnail_url && (
+                        <img src={pl.thumbnail_url} alt={pl.title} className="w-full h-full object-cover" />
+                      )}
+                      <span className="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] font-semibold px-2 py-0.5 rounded inline-flex items-center gap-1">
+                        <ListVideo className="w-3 h-3" /> {pl.item_count} videos
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <p className="text-sm font-semibold text-slate-900 line-clamp-2 group-hover:text-indigo-700">
+                        {pl.title}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Active Playlist Header */}
+            {activePlaylist && (
+              <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs">
+                <span className="font-semibold text-slate-800">
+                  Playlist: <span className="text-indigo-700">{activePlaylist.title}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePlaylist(null)
+                    setSearchResults([])
+                  }}
+                  className="text-indigo-600 font-semibold hover:underline"
+                >
+                  ← Back to Playlists
+                </button>
+              </div>
+            )}
+
+            {/* YouTube-Style Horizontal Video List Cards */}
+            {searchResults.length > 0 && (
+              <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+                {searchResults.map((v) => {
+                  const ticked = Boolean(selectedMap[v.youtube_video_id])
+                  return (
+                    <div
+                      key={v.youtube_video_id}
+                      className="flex flex-col sm:flex-row gap-3.5 p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50/80 hover:border-slate-200 transition items-start"
+                    >
+                      <div className="relative w-full sm:w-60 aspect-video rounded-xl overflow-hidden bg-slate-200 shrink-0">
+                        <img src={v.thumbnail_url} alt={v.title} className="w-full h-full object-cover" />
+                        {v.video_type !== 'recorded' && (
+                          <span
+                            className={`absolute bottom-2 right-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded text-white inline-flex items-center gap-1 ${
+                              v.video_type === 'live' ? 'bg-rose-600' : 'bg-amber-600'
+                            }`}
+                          >
+                            {v.video_type === 'live' && <Radio className="w-3 h-3" />}
+                            {v.video_type}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <h4 className="text-sm sm:text-base font-semibold text-slate-900 leading-snug line-clamp-2">
+                          {v.title}
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => openChannel({ channel_id: v.channel_id, channel_name: v.channel_name })}
+                          className="text-xs font-medium text-slate-600 hover:text-indigo-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          {v.channel_name}
+                        </button>
+                        {v.description && (
+                          <p className="text-xs text-slate-500 line-clamp-2">{v.description}</p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleTickAndAdd(v)}
+                        title={ticked ? 'Added to today’s Lectures' : 'Tick to add to today’s Lectures'}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition shrink-0 self-end sm:self-center ${
+                          ticked
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-700'
+                        }`}
+                      >
+                        {ticked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+                        {ticked ? 'Added' : 'Add'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {plannerMsg && <p className="text-xs font-medium text-slate-600">{plannerMsg}</p>}
+
+            {/* Paste URL Fallback */}
+            <div className="border-t border-slate-200 pt-4">
+              <h4 className="text-xs font-semibold text-slate-700 mb-2">Or Paste Any YouTube Class URL</h4>
+              <form onSubmit={handlePasteAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                <input
+                  required
+                  value={pasteUrl}
+                  onChange={(e) => setPasteUrl(e.target.value)}
+                  placeholder="YouTube URL"
+                  className="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+                />
+                <input
+                  value={pasteTitle}
+                  onChange={(e) => setPasteTitle(e.target.value)}
+                  placeholder="Class title"
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+                />
+                <select
+                  value={pasteType}
+                  onChange={(e) => setPasteType(e.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+                >
+                  <option value="recorded">Recorded</option>
+                  <option value="live">Live</option>
+                  <option value="upcoming">Upcoming</option>
+                </select>
+                <button type="submit" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-3">
+                  Add to Today
+                </button>
+              </form>
+              <input
+                value={pasteChannel}
+                onChange={(e) => setPasteChannel(e.target.value)}
+                placeholder="Creator / Channel name (for attribution, optional)"
+                className="mt-2 w-full sm:w-80 rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Embedded Distraction-Free Player */}
+      {playingLecture && (
+        <div className="card overflow-hidden bg-slate-950 text-white border-slate-800">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold truncate">{playingLecture.title}</div>
+              <div className="text-xs text-slate-400">
+                Credit: {playingLecture.channel_name} ·{' '}
+                <a
+                  href={`https://www.youtube.com/watch?v=${playingLecture.youtube_video_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-emerald-400 hover:underline inline-flex items-center gap-1"
+                >
+                  Open on YouTube <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+            <button onClick={() => setPlayingLecture(null)} className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="aspect-video w-full">
+            <iframe
+              className="w-full h-full"
+              src={`https://www.youtube.com/embed/${playingLecture.youtube_video_id}?rel=0&origin=${encodeURIComponent(window.location.origin)}`}
+              title={playingLecture.title}
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Date Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm">
+          <label className="font-medium text-slate-700">View Lectures for Date:</label>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white"
+          />
+          {selectedDate !== today && (
+            <button onClick={() => setSelectedDate(today)} className="text-xs font-semibold text-indigo-600 hover:underline">
+              Jump to Today
+            </button>
+          )}
+        </div>
+        <span className="text-xs text-slate-500">
+          {lecturesForDate.length} video{lecturesForDate.length === 1 ? '' : 's'} saved on {selectedDate}
+        </span>
+      </div>
+
+      {/* Only Manually Added Videos Shown */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {lecturesForDate.map((lec) => (
+          <div key={lec.id} className="card overflow-hidden flex flex-col">
+            <div className="relative bg-slate-200 aspect-video cursor-pointer group" onClick={() => setPlayingLecture(lec)}>
+              <img
+                src={lec.thumbnail_url || `https://i.ytimg.com/vi/${lec.youtube_video_id}/mqdefault.jpg`}
+                alt={lec.title}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-black/30 group-hover:bg-black/45 flex items-center justify-center transition">
+                <div className="w-12 h-12 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow">
+                  <Play className="w-5 h-5 fill-current ml-0.5" />
+                </div>
+              </div>
+              <span
+                className={`absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded text-white ${
+                  lec.video_type === 'live' ? 'bg-rose-600' : lec.video_type === 'upcoming' ? 'bg-amber-600' : 'bg-black/75'
+                }`}
+              >
+                {lec.video_type}
+              </span>
+            </div>
+            <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h4 className="font-semibold text-sm text-slate-900 line-clamp-2">{lec.title}</h4>
+                <p className="text-xs text-slate-500 mt-1">Creator: {lec.channel_name}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  onClick={() => toggleWatched(lec)}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
+                    lec.is_watched ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {lec.is_watched ? 'Watched' : 'Mark Watched'}
+                </button>
+                <button onClick={() => deleteLecture(lec)} className="p-1.5 text-slate-400 hover:text-rose-600" title="Remove">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {lecturesForDate.length === 0 && (
+          <div className="col-span-full card p-8 text-center text-sm text-slate-500">
+            No lectures saved for <b>{selectedDate}</b>. Click <b>ADD Class</b> to select videos distraction-free.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
