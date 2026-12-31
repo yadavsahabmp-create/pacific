@@ -102,6 +102,89 @@ export default function LecturesView({ lectures, onRefresh }) {
   const [pasteUrl, setPasteUrl] = useState('')
   const [pasteTitle, setPasteTitle] = useState('')
   const [pasteChannel, setPasteChannel] = useState('')
+  const [pasteThumb, setPasteThumb] = useState('')
+  const [pasteFetching, setPasteFetching] = useState(false)
+  const [pasteMetaReady, setPasteMetaReady] = useState(false)
+  const [pasteDetectedId, setPasteDetectedId] = useState('')
+
+  function parseAnyYouTubeUrl(url) {
+    const raw = String(url || '').trim()
+    if (!raw) return { type: null, id: null }
+    try {
+      const u = new URL(raw.startsWith('http') ? raw : `https://${raw}`)
+      const listId = u.searchParams.get('list')
+      const vParam = u.searchParams.get('v')
+      if (vParam && vParam.length >= 11) return { type: 'video', id: vParam.slice(0, 11) }
+      if (u.hostname.includes('youtu.be')) {
+        const seg = u.pathname.replace(/^\/+/, '').split('/')[0]
+        if (seg && seg.length >= 11) return { type: 'video', id: seg.slice(0, 11) }
+      }
+      const m = u.pathname.match(/\/(live|shorts|embed)\/([a-zA-Z0-9_-]{11})/)
+      if (m) return { type: 'video', id: m[2] }
+      if (listId) return { type: 'playlist', id: listId }
+    } catch {
+      const v = raw.match(/(?:v=|youtu\.be\/|\/live\/|\/shorts\/)([a-zA-Z0-9_-]{11})/)
+      if (v) return { type: 'video', id: v[1] }
+      const p = raw.match(/[?&]list=([a-zA-Z0-9_-]+)/)
+      if (p) return { type: 'playlist', id: p[1] }
+    }
+    return { type: null, id: null }
+  }
+
+  async function autoFetchFromUrl(rawUrl) {
+    const urlStr = String(rawUrl ?? pasteUrl).trim()
+    const parsed = parseAnyYouTubeUrl(urlStr)
+    if (!parsed.id) {
+      setPasteMetaReady(false)
+      setPasteDetectedId('')
+      setPlannerMsg('Valid YouTube video, live, shorts ya playlist URL paste karo.')
+      return
+    }
+    setPasteFetching(true)
+    setPlannerMsg('')
+    try {
+      if (parsed.type === 'video') {
+        const res = await fetch(`/api/youtube?endpoint=videos&part=snippet,liveStreamingDetails&id=${encodeURIComponent(parsed.id)}`)
+        const data = await res.json()
+        const item = data?.items?.[0]
+        if (!item) {
+          setPlannerMsg('Video details nahi mile — URL check karo.')
+          setPasteMetaReady(false)
+          return
+        }
+        const sn = item.snippet || {}
+        const lbc = sn.liveBroadcastContent || 'none'
+        const vType = lbc === 'live' ? 'live' : lbc === 'upcoming' ? 'upcoming' : 'recorded'
+        setPasteDetectedId(parsed.id)
+        setPasteTitle(sn.title || '')
+        setPasteChannel(sn.channelTitle || 'YouTube Creator')
+        setPasteType(vType)
+        setPasteThumb(sn.thumbnails?.medium?.url || sn.thumbnails?.default?.url || `https://i.ytimg.com/vi/${parsed.id}/mqdefault.jpg`)
+        setPasteMetaReady(true)
+      } else {
+        const res = await fetch(`/api/youtube?endpoint=playlists&part=snippet&id=${encodeURIComponent(parsed.id)}`)
+        const data = await res.json()
+        const item = data?.items?.[0]
+        if (!item) {
+          setPlannerMsg('Playlist details nahi mile — public/unlisted playlist URL check karo.')
+          setPasteMetaReady(false)
+          return
+        }
+        const sn = item.snippet || {}
+        setPasteDetectedId(`pl_${parsed.id}`)
+        setPasteTitle(sn.title || 'YouTube Playlist')
+        setPasteChannel(sn.channelTitle || 'YouTube Creator')
+        setPasteType('recorded')
+        setPasteThumb(sn.thumbnails?.medium?.url || sn.thumbnails?.default?.url || '')
+        setPasteMetaReady(true)
+      }
+    } catch (err) {
+      setPlannerMsg('Auto-fetch failed: ' + (err?.message || 'Try again'))
+      setPasteMetaReady(false)
+    } finally {
+      setPasteFetching(false)
+    }
+  }
   const [pasteType, setPasteType] = useState('recorded')
   const [plannerMsg, setPlannerMsg] = useState('')
   const listRef = useRef(null)
@@ -418,28 +501,31 @@ export default function LecturesView({ lectures, onRefresh }) {
 
   async function handlePasteAdd(e) {
     e.preventDefault()
-    const vid = extractYouTubeId(pasteUrl)
-    if (!vid) {
-      setPlannerMsg('Please paste a valid YouTube video/live URL (e.g., https://youtu.be/...).')
+    if (!pasteMetaReady || !pasteDetectedId) {
+      await autoFetchFromUrl(pasteUrl)
       return
     }
     const { error } = await supabase.from('lectures').upsert(
       {
         lecture_date: today,
-        youtube_video_id: vid,
-        title: pasteTitle.trim() || `YouTube Class (${vid})`,
+        youtube_video_id: pasteDetectedId,
+        title: pasteTitle.trim() || `YouTube Class (${pasteDetectedId})`,
         channel_name: pasteChannel.trim() || 'YouTube Creator',
-        thumbnail_url: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`,
+        thumbnail_url: pasteThumb || (pasteDetectedId.startsWith('pl_') ? '' : `https://i.ytimg.com/vi/${pasteDetectedId}/mqdefault.jpg`),
         video_type: pasteType,
       },
       { onConflict: 'user_id,lecture_date,youtube_video_id' }
     )
     if (!error) {
+      setSelectedMap((m) => ({ ...m, [pasteDetectedId]: true }))
       setPasteUrl('')
       setPasteTitle('')
       setPasteChannel('')
+      setPasteThumb('')
+      setPasteDetectedId('')
+      setPasteMetaReady(false)
       setSelectedDate(today)
-      setPlannerMsg('Added to today’s Lectures!')
+      setPlannerMsg('Added to Today!')
       await onRefresh()
     } else {
       setPlannerMsg(error.message)
@@ -778,41 +864,72 @@ export default function LecturesView({ lectures, onRefresh }) {
 
             {plannerMsg && <p className="text-xs font-medium text-slate-600">{plannerMsg}</p>}
 
-            <div className="border-t border-slate-200 pt-4">
-              <h4 className="text-xs font-semibold text-slate-700 mb-2">Or Paste Any YouTube Class URL</h4>
-              <form onSubmit={handlePasteAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-                <input
-                  required
-                  value={pasteUrl}
-                  onChange={(e) => setPasteUrl(e.target.value)}
-                  placeholder="YouTube URL"
-                  className="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                />
-                <input
-                  value={pasteTitle}
-                  onChange={(e) => setPasteTitle(e.target.value)}
-                  placeholder="Class title"
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                />
-                <select
-                  value={pasteType}
-                  onChange={(e) => setPasteType(e.target.value)}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                >
-                  <option value="recorded">Recorded</option>
-                  <option value="live">Live</option>
-                  <option value="upcoming">Upcoming</option>
-                </select>
-                <button type="submit" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-3">
-                  Add to Today
-                </button>
+            <div className="border-t border-slate-200 pt-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold text-slate-700">Auto-Fetch by YouTube URL (Video / Live / Upcoming / Playlist)</h4>
+                {pasteFetching && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Fetching details...
+                  </span>
+                )}
+              </div>
+
+              <form onSubmit={handlePasteAdd} className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    required
+                    value={pasteUrl}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setPasteUrl(val)
+                      setPasteMetaReady(false)
+                      if (parseAnyYouTubeUrl(val).id) {
+                        autoFetchFromUrl(val)
+                      }
+                    }}
+                    placeholder="Paste any YouTube video, live, shorts or playlist URL..."
+                    className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={pasteFetching || !pasteUrl.trim()}
+                    onClick={() => autoFetchFromUrl(pasteUrl)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                  >
+                    Fetch Details
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={pasteFetching || !pasteMetaReady}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                  >
+                    Add to Today
+                  </button>
+                </div>
+
+                {pasteMetaReady && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                    {pasteThumb && (
+                      <img src={pasteThumb} alt="" className="w-24 h-14 rounded-lg object-cover border border-slate-200 shrink-0" />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 line-clamp-1">{pasteTitle}</div>
+                      <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
+                        <span>{pasteChannel}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          pasteType === 'live'
+                            ? 'bg-rose-100 text-rose-700'
+                            : pasteType === 'upcoming'
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {pasteDetectedId.startsWith('pl_') ? 'Playlist' : pasteType}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </form>
-              <input
-                value={pasteChannel}
-                onChange={(e) => setPasteChannel(e.target.value)}
-                placeholder="Creator / Channel name (for attribution, optional)"
-                className="mt-2 w-full sm:w-80 rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white"
-              />
             </div>
           </div>
         </div>
