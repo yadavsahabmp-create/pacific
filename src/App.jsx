@@ -69,6 +69,17 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [profileInfo, setProfileInfo] = useState(null)
   const [unreadChat, setUnreadChat] = useState(0)
+  const [activeTab, setActiveTab] = useState('home')
+
+  useEffect(() => {
+    if (!session?.user?.id) { setProfileInfo(null); return }
+    supabase
+      .from('profiles')
+      .select('display_name, handle, avatar_color, avatar_url')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+      .then(({ data }) => { if (data) setProfileInfo(data) })
+  }, [session?.user?.id])
 
   useEffect(() => {
     if (!session?.user?.id) { setUnreadChat(0); return }
@@ -110,17 +121,6 @@ export default function App() {
 
     return () => { supabase.removeChannel(ch) }
   }, [session?.user?.id, activeTab])
-
-  useEffect(() => {
-    if (!session?.user?.id) { setProfileInfo(null); return }
-    supabase
-      .from('profiles')
-      .select('display_name, handle, avatar_color, avatar_url')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-      .then(({ data }) => { if (data) setProfileInfo(data) })
-  }, [session?.user?.id])
-  const [activeTab, setActiveTab] = useState('home')
   const [dataLoading, setDataLoading] = useState(false)
 
   const [syllabus, setSyllabus] = useState([])
