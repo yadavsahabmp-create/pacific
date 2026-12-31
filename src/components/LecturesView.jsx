@@ -107,7 +107,7 @@ export default function LecturesView({ lectures, onRefresh }) {
   const listRef = useRef(null)
   const syncedKeysRef = useRef(new Set())
 
-  const ytApiKey = import.meta.env.VITE_YOUTUBE_API_KEY
+  const ytApiKey = true
 
   const lecturesForDate = useMemo(() => {
     return lectures.filter((l) => l.lecture_date === selectedDate)
@@ -129,7 +129,7 @@ export default function LecturesView({ lectures, onRefresh }) {
     try {
       const ids = candidates.slice(0, 50).map((c) => c.youtube_video_id).join(',')
       const res = await fetch(
-        `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids}&key=${ytApiKey}`
+        `/api/youtube?endpoint=videos&part=snippet&id=${ids}`
       )
       const data = await res.json()
       if (!res.ok || !data.items) return
@@ -165,7 +165,7 @@ export default function LecturesView({ lectures, onRefresh }) {
     if (!ytApiKey || !channelId) return null
     try {
       const res = await fetch(
-        `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${channelId}&key=${ytApiKey}`
+        `/api/youtube?endpoint=channels&part=snippet,statistics&id=${channelId}`
       )
       const data = await res.json()
       const ch = data.items?.[0]
@@ -199,11 +199,10 @@ export default function LecturesView({ lectures, onRefresh }) {
         part: 'snippet,contentDetails',
         channelId,
         maxResults: '50',
-        key: ytApiKey,
       })
       if (pageToken) params.set('pageToken', pageToken)
 
-      const res = await fetch(`https://www.googleapis.com/youtube/v3/playlists?${params.toString()}`)
+      const res = await fetch(`/api/youtube?endpoint=playlists&${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error?.message || 'Could not load playlists')
 
@@ -238,11 +237,10 @@ export default function LecturesView({ lectures, onRefresh }) {
         part: 'snippet',
         playlistId: pl.id,
         maxResults: '50',
-        key: ytApiKey,
       })
       if (pageToken) params.set('pageToken', pageToken)
 
-      const res = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?${params.toString()}`)
+      const res = await fetch(`/api/youtube?endpoint=playlistItems&${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error?.message || 'Could not load playlist videos')
 
@@ -278,7 +276,6 @@ export default function LecturesView({ lectures, onRefresh }) {
         part: 'snippet',
         type: 'video',
         maxResults: '50',
-        key: ytApiKey,
       })
 
       if (channelId) {
@@ -298,7 +295,7 @@ export default function LecturesView({ lectures, onRefresh }) {
 
       if (pageToken) params.set('pageToken', pageToken)
 
-      const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`)
+      const res = await fetch(`/api/youtube?endpoint=search&${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error?.message || 'YouTube search failed')
 
@@ -316,9 +313,8 @@ export default function LecturesView({ lectures, onRefresh }) {
           type: 'channel',
           maxResults: '4',
           q: query.trim(),
-          key: ytApiKey,
         })
-        const chRes = await fetch(`https://www.googleapis.com/youtube/v3/search?${chParams.toString()}`)
+        const chRes = await fetch(`/api/youtube?endpoint=search&${chParams.toString()}`)
         const chData = await chRes.json()
         if (chRes.ok) {
           setChannelResults(
