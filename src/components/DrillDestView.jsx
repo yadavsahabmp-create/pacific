@@ -89,18 +89,39 @@ export default function DrillDestView() {
     setLoading(true)
     setLoadError('')
     try {
-      const url = `/api/daily-drill?date=${today}${fresh ? '&fresh=1' : ''}`
-      const res = await fetch(url)
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error || 'Could not load Gemini drill; showing built-in bank.')
+      const qs = `date=${today}${fresh ? '&fresh=1' : ''}`
+      // Fetch both halves in parallel so all 20 questions arrive in ~4-5 seconds
+      const [mrRes, egdRes] = await Promise.all([
+        fetch(`/api/daily-drill?${qs}&section=mr`),
+        fetch(`/api/daily-drill?${qs}&section=egd`),
+      ])
+
+      const mrData = mrRes.ok ? await mrRes.json() : null
+      const egdData = egdRes.ok ? await egdRes.json() : null
+
+      if (!mrData && !egdData) {
+        throw new Error('Could not load Gemini drill; showing built-in bank.')
       }
-      const data = await res.json()
-      if (data?.questions?.length && data?.destPassage?.text) {
-        setDrill(data)
-        setAnswers({})
-        setShowResults(false)
-        setSubjectFilter('All')
+
+      const combinedQuestions = [
+        ...(mrData?.questions || []).map((q, i) => ({ ...q, id: q.id || `mr-${i}` })),
+        ...(egdData?.questions || []).map((q, i) => ({ ...q, id: q.id || `egd-${i}` })),
+      ]
+
+      setDrill((prev) => ({
+        date: today,
+        isRcDay: egdData?.isRcDay ?? prev.isRcDay,
+        sourceLabel: mrData?.sourceLabel || egdData?.sourceLabel || 'Gemini 3.8 Flash (SSC Pattern v2)',
+        readingPassage: egdData?.readingPassage || null,
+        questions: combinedQuestions.length > 0 ? combinedQuestions : prev.questions,
+        destPassage: egdData?.destPassage?.text ? egdData.destPassage : prev.destPassage,
+      }))
+      setAnswers({})
+      setShowResults(false)
+      setSubjectFilter('All')
+
+      if (!mrData || !egdData) {
+        setLoadError('Loaded partial set (one section timed out). Tap Today’s Set again to fill all 20.')
       }
     } catch (err) {
       setLoadError(err.message)
@@ -210,6 +231,13 @@ export default function DrillDestView() {
         </div>
       </div>
 
+      {loading && (
+        <div className="flex items-center gap-2 text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          Generating 20 fresh SSC questions (Maths, Reasoning, English, GK/GS) + DEST passage in parallel...
+        </div>
+      )}
+
       {loadError && (
         <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
           {loadError}
@@ -237,7 +265,6 @@ export default function DrillDestView() {
 
       {subTab === 'drill' ? (
         <div className="space-y-4">
-          {/* Subject Filter Pills */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {SUBJECT_FILTERS.map((sf) => {
@@ -267,7 +294,6 @@ export default function DrillDestView() {
             )}
           </div>
 
-          {/* Reading Comprehension Passage (shown on RC days) */}
           {drill.readingPassage?.text && (subjectFilter === 'All' || subjectFilter === 'English') && (
             <div className="card p-5 bg-indigo-50/40 border-indigo-200 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-indigo-700">
