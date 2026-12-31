@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Loader2,
   AtSign,
+  Camera,
+  X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
@@ -56,6 +58,7 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
   const [city, setCity] = useState('')
   const [bio, setBio] = useState('')
   const [avatarColor, setAvatarColor] = useState('#1d5a73')
+  const [avatarUrl, setAvatarUrl] = useState('')
   const [memberSince, setMemberSince] = useState('')
 
   const [stats, setStats] = useState({
@@ -130,6 +133,7 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
       setCity(p?.city || '')
       setBio(p?.bio || '')
       setAvatarColor(p?.avatar_color || '#1d5a73')
+      setAvatarUrl(p?.avatar_url || '')
       setMemberSince(
         p?.created_at || user.created_at
           ? new Date(p?.created_at || user.created_at).toLocaleDateString('en-IN', {
@@ -176,6 +180,29 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
     }
   }
 
+  function handleAvatarUpload(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const img = new Image()
+    const reader = new FileReader()
+    reader.onload = () => {
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        const size = 128
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        const minSide = Math.min(img.width, img.height)
+        const sx = (img.width - minSide) / 2
+        const sy = (img.height - minSide) / 2
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size)
+        setAvatarUrl(canvas.toDataURL('image/jpeg', 0.78))
+      }
+      img.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
+  }
+
   async function handleSave(e) {
     e.preventDefault()
     setMsg('')
@@ -203,6 +230,7 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
         city: city.trim(),
         bio: bio.trim(),
         avatar_color: avatarColor,
+        avatar_url: avatarUrl || null,
         updated_at: new Date().toISOString(),
       }
 
@@ -242,12 +270,17 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
       {/* Top Banner Card */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div
-            className="w-16 h-16 rounded-2xl text-white font-bold text-xl grid place-items-center shadow-sm shrink-0"
-            style={{ backgroundColor: avatarColor }}
-          >
-            {getInitials(displayName)}
-          </div>
+          <label className="relative w-16 h-16 rounded-2xl overflow-hidden text-white font-bold text-xl grid place-items-center shadow-sm shrink-0 cursor-pointer group" style={{ backgroundColor: avatarColor }} title="Change profile photo">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+            ) : (
+              getInitials(displayName)
+            )}
+            <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition grid place-items-center">
+              <Camera className="w-5 h-5 text-white" />
+            </span>
+            <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+          </label>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-xl font-bold text-slate-900">{displayName || 'Student'}</h2>
@@ -365,6 +398,21 @@ export default function ProfileView({ user, streak = 0, onProfileUpdated, onSign
               maxLength={140}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 resize-none focus:outline-none focus:ring-2 focus:ring-slate-900/15"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-600">Profile Photo</label>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
+                <Camera className="w-3.5 h-3.5" /> {avatarUrl ? 'Change Photo' : 'Upload Photo'}
+                <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+              </label>
+              {avatarUrl && (
+                <button type="button" onClick={() => setAvatarUrl('')} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                  <X className="w-3.5 h-3.5" /> Remove
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="space-y-1.5">
