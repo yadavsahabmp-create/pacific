@@ -68,6 +68,48 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [profileInfo, setProfileInfo] = useState(null)
+  const [unreadChat, setUnreadChat] = useState(0)
+
+  useEffect(() => {
+    if (!session?.user?.id) { setUnreadChat(0); return }
+    const uid = session.user.id
+    const lsKey = `pacific_discuss_last_seen_${uid}`
+
+    if (activeTab === 'group') {
+      try { localStorage.setItem(lsKey, new Date().toISOString()) } catch {}
+      setUnreadChat(0)
+      return
+    }
+
+    let lastSeen = null
+    try { lastSeen = localStorage.getItem(lsKey) } catch {}
+    if (!lastSeen) {
+      lastSeen = new Date().toISOString()
+      try { localStorage.setItem(lsKey, lastSeen) } catch {}
+    }
+
+    supabase
+      .from('group_messages')
+      .select('id', { count: 'exact', head: true })
+      .neq('user_id', uid)
+      .gt('created_at', lastSeen)
+      .then(({ count }) => { if (typeof count === 'number') setUnreadChat(count) })
+
+    const ch = supabase
+      .channel('pacific-unread-badge')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'group_messages' },
+        (payload) => {
+          if (payload.new?.user_id && payload.new.user_id !== uid) {
+            setUnreadChat((c) => c + 1)
+          }
+        }
+      )
+      .subscribe()
+
+    return () => { supabase.removeChannel(ch) }
+  }, [session?.user?.id, activeTab])
 
   useEffect(() => {
     if (!session?.user?.id) { setProfileInfo(null); return }
@@ -202,6 +244,11 @@ export default function App() {
                 {item.id === 'redflag' && pendingRedFlags > 0 && (
                   <span className="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full">
                     {pendingRedFlags}
+                  </span>
+                )}
+                {item.id === 'group' && unreadChat > 0 && (
+                  <span className="text-[10px] font-bold bg-rose-500 text-white px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                    {unreadChat > 99 ? '99+' : unreadChat}
                   </span>
                 )}
               </button>
