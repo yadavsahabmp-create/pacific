@@ -935,41 +935,6 @@ export default function LecturesView({ lectures, onRefresh }) {
         </div>
       )}
 
-      {/* Embedded Distraction-Free Player */}
-      {playingLecture && (
-        <div className="card overflow-hidden bg-slate-950 text-white border-slate-800">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
-            <div className="min-w-0">
-              <div className="text-sm font-semibold truncate">{playingLecture.title}</div>
-              <div className="text-xs text-slate-400">
-                Credit: {playingLecture.channel_name} ·{' '}
-                <a
-                  href={`https://www.youtube.com/watch?v=${playingLecture.youtube_video_id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-emerald-400 hover:underline inline-flex items-center gap-1"
-                >
-                  Open on YouTube <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            </div>
-            <button onClick={() => setPlayingLecture(null)} className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300">
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="aspect-video w-full">
-            <iframe
-              className="w-full h-full"
-              src={`https://www.youtube.com/embed/${playingLecture.youtube_video_id}?rel=0&origin=${encodeURIComponent(window.location.origin)}`}
-              title={playingLecture.title}
-              referrerPolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-            />
-          </div>
-        </div>
-      )}
-
       {/* Date Filter Bar + Live Status Sync Button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm">
@@ -1008,6 +973,30 @@ export default function LecturesView({ lectures, onRefresh }) {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {lecturesForDate.map((lec) => (
           <div key={lec.id} className="card overflow-hidden flex flex-col">
+            {playingLecture?.id === lec.id ? (
+              <div className="relative bg-black aspect-video w-full">
+                <iframe
+                  className="w-full h-full"
+                  src={
+                    String(lec.youtube_video_id || '').startsWith('pl_')
+                      ? `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(lec.youtube_video_id.slice(3))}&autoplay=1&rel=0`
+                      : `https://www.youtube.com/embed/${encodeURIComponent(lec.youtube_video_id)}?autoplay=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`
+                  }
+                  title={lec.title}
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setPlayingLecture(null) }}
+                  className="absolute top-2 right-2 p-1 rounded-full bg-black/70 hover:bg-black text-white"
+                  title="Close player"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
             <div className="relative bg-slate-200 aspect-video cursor-pointer group" onClick={() => setPlayingLecture(lec)}>
               <img
                 src={lec.thumbnail_url || `https://i.ytimg.com/vi/${lec.youtube_video_id}/mqdefault.jpg`}
@@ -1027,6 +1016,7 @@ export default function LecturesView({ lectures, onRefresh }) {
                 {lec.video_type}
               </span>
             </div>
+            )}
             <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
               <div>
                 <h4 className="font-semibold text-sm text-slate-900 line-clamp-2">{lec.title}</h4>
