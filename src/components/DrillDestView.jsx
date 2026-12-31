@@ -11,7 +11,7 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react'
-import { getTodayISO } from '../lib/supabase'
+import { supabase, getTodayISO } from '../lib/supabase'
 import { getFallbackDrill } from '../data/fallbackDrill'
 
 // Renders plain text mixed with $...$ LaTeX math via KaTeX (loaded from CDN in index.html)
@@ -71,9 +71,22 @@ const SUBJECT_FILTERS = ['All', 'Maths', 'Reasoning', 'English', 'GK & GS']
 
 export default function DrillDestView() {
   const today = getTodayISO()
+  const cacheKey = `pacific_drill_${today}`
+
   const [subTab, setSubTab] = useState('drill') // drill | dest
   const [subjectFilter, setSubjectFilter] = useState('All')
-  const [drill, setDrill] = useState(() => getFallbackDrill(today))
+  const [drill, setDrill] = useState(() => {
+    try {
+      const cached = localStorage.getItem(cacheKey)
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (parsed?.questions?.length >= 10) return parsed
+      }
+    } catch {
+      // Ignore invalid cache
+    }
+    return getFallbackDrill(today)
+  })
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [lockNotice, setLockNotice] = useState('')
@@ -88,6 +101,14 @@ export default function DrillDestView() {
   const [typed, setTyped] = useState('')
   const [finished, setFinished] = useState(false)
 
+  function saveLocal(data) {
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(data))
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
   async function readJsonSafe(res) {
     try {
       return await res.json()
@@ -96,8 +117,58 @@ export default function DrillDestView() {
     }
   }
 
-  async function fetchDailyDrill(fresh = false) {
-    // Consistency rule: require solving & checking the current set before unlocking a new practice set
+  // Instant-first loader: 1) localStorage -> 2) Supabase daily_drills -> 3) Live Gemini fallback
+  async function loadTodaysDrill(forceRefreshFromServer = false) {
+    if (!forceRefreshFromServer) {
+      try {
+        const cached = localStorage.getItem(cacheKey)
+        if (cached) {
+          const parsed = JSON.parse(cached)
+          if (parsed?.questions?.length >= 10) {
+            setDrill(parsed)
+            return
+          }
+        }
+      } catch {
+        // Proceed to Supabase
+      }
+    }
+
+    setLoading(true)
+    setLoadError('')
+    try {
+      // Step 2: Check pre-generated daily drill in Supabase (0.05s instant read!)
+      if (supabase) {
+        const { data: row } = await supabase
+          .from('daily_drills')
+          .select('payload, source_label')
+          .eq('drill_date', today)
+          .maybeSingle()
+
+        if (row?.payload?.questions?.length >= 10) {
+          const prepared = {
+            ...row.payload,
+            date: today,
+            sourceLabel: row.source_label || 'Daily Auto-Generated (Ready Instant)',
+          }
+          setDrill(prepared)
+          saveLocal(prepared)
+          setAnswers({})
+          setShowResults(false)
+          setSolvedCurrentSet(false)
+          setSubjectFilter('All')
+          return
+        }
+      }
+
+      // Step 3: Only if today's midnight cron hasn't run yet, generate live via Gemini
+      await fetchLiveFromGemini(false)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function fetchLiveFromGemini(fresh = false) {
     if (fresh && !solvedCurrentSet) {
       const answeredCount = Object.keys(answers).length
       setLockNotice(
@@ -131,21 +202,23 @@ export default function DrillDestView() {
         ...(egdOk ? egdData.questions : []).map((q, i) => ({ ...q, id: q.id || `egd-${Date.now()}-${i}` })),
       ]
 
-      setDrill((prev) => ({
+      const nextDrill = {
         date: today,
-        isRcDay: egdOk ? egdData.isRcDay : prev.isRcDay,
-        sourceLabel: mrData?.sourceLabel || egdData?.sourceLabel || 'Gemini 3.8 Flash (SSC Pattern v2)',
-        readingPassage: egdOk ? egdData.readingPassage || null : prev.readingPassage,
+        isRcDay: egdOk ? egdData.isRcDay : drill.isRcDay,
+        sourceLabel: fresh ? 'Gemini Live Practice Set (Fresh)' : 'Gemini 3.8 Flash (SSC Pattern v2)',
+        readingPassage: egdOk ? egdData.readingPassage || null : drill.readingPassage,
         questions: combinedQuestions,
-        destPassage: egdOk && egdData?.destPassage?.text ? egdData.destPassage : prev.destPassage,
-      }))
+        destPassage: egdOk && egdData?.destPassage?.text ? egdData.destPassage : drill.destPassage,
+      }
+      setDrill(nextDrill)
+      saveLocal(nextDrill)
       setAnswers({})
       setShowResults(false)
       setSolvedCurrentSet(false)
       setSubjectFilter('All')
 
       if (!mrOk || !egdOk) {
-        setLoadError('One section took too long to load — tap Today’s Set again to fetch all 20 questions.')
+        setLoadError('One section took too long to load — tap Today’s Set again to fill all 20 questions.')
       }
     } catch (err) {
       setLoadError(err.message)
@@ -155,7 +228,7 @@ export default function DrillDestView() {
   }
 
   useEffect(() => {
-    fetchDailyDrill(false)
+    loadTodaysDrill(false)
   }, [])
 
   useEffect(() => {
@@ -244,14 +317,14 @@ export default function DrillDestView() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => fetchDailyDrill(false)}
+            onClick={() => loadTodaysDrill(true)}
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Today’s Set
           </button>
           <button
-            onClick={() => fetchDailyDrill(true)}
+            onClick={() => fetchLiveFromGemini(true)}
             disabled={loading}
             title={solvedCurrentSet ? 'Load a brand-new practice set' : 'Solve and check today’s set first'}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-50 ${
@@ -282,7 +355,7 @@ export default function DrillDestView() {
       {loading && (
         <div className="flex items-center gap-2 text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5">
           <Loader2 className="w-4 h-4 animate-spin" />
-          Generating 20 fresh SSC questions (Maths, Reasoning, English, GK/GS) + DEST passage...
+          Loading today’s 20-question SSC drill &amp; DEST passage...
         </div>
       )}
 
