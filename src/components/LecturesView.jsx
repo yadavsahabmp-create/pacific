@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus,
   Search,
@@ -13,6 +13,7 @@ import {
   Radio,
   ListVideo,
   Loader2,
+  RefreshCw,
 } from 'lucide-react'
 import { supabase, getTodayISO } from '../lib/supabase'
 
@@ -44,8 +45,13 @@ function extractYouTubeId(url) {
   return null
 }
 
+function mapVideoType(liveBroadcastContent) {
+  if (liveBroadcastContent === 'live') return 'live'
+  if (liveBroadcastContent === 'upcoming') return 'upcoming'
+  return 'recorded'
+}
+
 function mapVideoItem(item, fallbackChannel = '') {
-  const liveStatus = item.snippet?.liveBroadcastContent
   const videoId = item.id?.videoId || item.snippet?.resourceId?.videoId
   return {
     youtube_video_id: videoId,
@@ -58,7 +64,7 @@ function mapVideoItem(item, fallbackChannel = '') {
       item.snippet?.thumbnails?.high?.url ||
       item.snippet?.thumbnails?.default?.url ||
       '',
-    video_type: liveStatus === 'live' ? 'live' : liveStatus === 'upcoming' ? 'upcoming' : 'recorded',
+    video_type: mapVideoType(item.snippet?.liveBroadcastContent),
   }
 }
 
@@ -79,6 +85,7 @@ export default function LecturesView({ lectures, onRefresh }) {
   const [selectedDate, setSelectedDate] = useState(today)
   const [plannerOpen, setPlannerOpen] = useState(false)
   const [playingLecture, setPlayingLecture] = useState(null)
+  const [syncingStatus, setSyncingStatus] = useState(false)
 
   // YouTube Planner states
   const [searchQuery, setSearchQuery] = useState('')
@@ -98,12 +105,61 @@ export default function LecturesView({ lectures, onRefresh }) {
   const [pasteType, setPasteType] = useState('recorded')
   const [plannerMsg, setPlannerMsg] = useState('')
   const listRef = useRef(null)
+  const syncedKeysRef = useRef(new Set())
 
   const ytApiKey = import.meta.env.VITE_YOUTUBE_API_KEY
 
   const lecturesForDate = useMemo(() => {
     return lectures.filter((l) => l.lecture_date === selectedDate)
   }, [lectures, selectedDate])
+
+  // Auto-update saved lectures status: upcoming -> live -> recorded (costs only 1 quota unit per 50 videos!)
+  async function syncSavedLectureStatuses(force = false) {
+    if (!ytApiKey) return
+    const candidates = lecturesForDate.filter((l) =>
+      force ? true : l.video_type === 'upcoming' || l.video_type === 'live'
+    )
+    if (candidates.length === 0) return
+
+    const syncKey = `${selectedDate}:${candidates.map((c) => `${c.id}-${c.video_type}`).join(',')}`
+    if (!force && syncedKeysRef.current.has(syncKey)) return
+    syncedKeysRef.current.add(syncKey)
+
+    setSyncingStatus(true)
+    try {
+      const ids = candidates.slice(0, 50).map((c) => c.youtube_video_id).join(',')
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids}&key=${ytApiKey}`
+      )
+      const data = await res.json()
+      if (!res.ok || !data.items) return
+
+      const liveStatusMap = {}
+      for (const item of data.items) {
+        liveStatusMap[item.id] = mapVideoType(item.snippet?.liveBroadcastContent)
+      }
+
+      let updatedAny = false
+      for (const lec of candidates) {
+        const freshType = liveStatusMap[lec.youtube_video_id]
+        if (freshType && freshType !== lec.video_type) {
+          await supabase.from('lectures').update({ video_type: freshType }).eq('id', lec.id)
+          updatedAny = true
+        }
+      }
+      if (updatedAny) {
+        await onRefresh()
+      }
+    } catch {
+      // Ignore silent status sync errors
+    } finally {
+      setSyncingStatus(false)
+    }
+  }
+
+  useEffect(() => {
+    syncSavedLectureStatuses(false)
+  }, [selectedDate, lectures.length])
 
   async function fetchChannelDetails(channelId) {
     if (!ytApiKey || !channelId) return null
@@ -142,7 +198,7 @@ export default function LecturesView({ lectures, onRefresh }) {
       const params = new URLSearchParams({
         part: 'snippet,contentDetails',
         channelId,
-        maxResults: '25',
+        maxResults: '50',
         key: ytApiKey,
       })
       if (pageToken) params.set('pageToken', pageToken)
@@ -181,7 +237,7 @@ export default function LecturesView({ lectures, onRefresh }) {
       const params = new URLSearchParams({
         part: 'snippet',
         playlistId: pl.id,
-        maxResults: '25',
+        maxResults: '50',
         key: ytApiKey,
       })
       if (pageToken) params.set('pageToken', pageToken)
@@ -217,10 +273,11 @@ export default function LecturesView({ lectures, onRefresh }) {
     setPlannerMsg('')
 
     try {
+      // Max 50 results per page (same quota cost as 12 or 25!)
       const params = new URLSearchParams({
         part: 'snippet',
         type: 'video',
-        maxResults: '25',
+        maxResults: '50',
         key: ytApiKey,
       })
 
@@ -253,7 +310,6 @@ export default function LecturesView({ lectures, onRefresh }) {
         setPlannerMsg(`No ${filter === 'all' ? '' : filter + ' '}videos found right now.`)
       }
 
-      // Fetch matching channels only on the first page of a keyword search
       if (!pageToken && !channelId && query.trim()) {
         const chParams = new URLSearchParams({
           part: 'snippet',
@@ -299,7 +355,7 @@ export default function LecturesView({ lectures, onRefresh }) {
 
   function handleListScroll(e) {
     const el = e.currentTarget
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 140) {
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) {
       handleLoadMore()
     }
   }
@@ -428,7 +484,7 @@ export default function LecturesView({ lectures, onRefresh }) {
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Lectures &amp; YouTube Planner</h2>
           <p className="text-sm text-slate-500">
-            Clean YouTube-style search, channel pages, playlists &amp; infinite scroll — zero home-feed distractions.
+            50 videos per load, infinite scroll, and auto-updating Live/Upcoming/Recorded badges.
           </p>
         </div>
         <button
@@ -636,12 +692,12 @@ export default function LecturesView({ lectures, onRefresh }) {
               </div>
             )}
 
-            {/* Infinite-Scroll YouTube-Style Video List */}
+            {/* Infinite-Scroll YouTube-Style Video List (50 per page) */}
             {searchResults.length > 0 && (
               <div
                 ref={listRef}
                 onScroll={handleListScroll}
-                className="space-y-3 max-h-[600px] overflow-y-auto pr-1"
+                className="space-y-3 max-h-[650px] overflow-y-auto pr-1"
               >
                 {searchResults.map((v) => {
                   const ticked = Boolean(selectedMap[v.youtube_video_id])
@@ -705,7 +761,6 @@ export default function LecturesView({ lectures, onRefresh }) {
               </div>
             )}
 
-            {/* Load More Button (works for videos, playlists, and playlist items) */}
             {nextPageToken && (
               <div className="flex justify-center pt-1">
                 <button
@@ -802,7 +857,7 @@ export default function LecturesView({ lectures, onRefresh }) {
         </div>
       )}
 
-      {/* Date Filter Bar */}
+      {/* Date Filter Bar + Live Status Sync Button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm">
           <label className="font-medium text-slate-700">View Lectures for Date:</label>
@@ -818,9 +873,22 @@ export default function LecturesView({ lectures, onRefresh }) {
             </button>
           )}
         </div>
-        <span className="text-xs text-slate-500">
-          {lecturesForDate.length} video{lecturesForDate.length === 1 ? '' : 's'} saved on {selectedDate}
-        </span>
+        <div className="flex items-center gap-3">
+          {ytApiKey && lecturesForDate.length > 0 && (
+            <button
+              type="button"
+              onClick={() => syncSavedLectureStatuses(true)}
+              disabled={syncingStatus}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingStatus ? 'animate-spin' : ''}`} />
+              {syncingStatus ? 'Updating status...' : 'Refresh Live/Recorded Status'}
+            </button>
+          )}
+          <span className="text-xs text-slate-500">
+            {lecturesForDate.length} video{lecturesForDate.length === 1 ? '' : 's'} saved on {selectedDate}
+          </span>
+        </div>
       </div>
 
       {/* Only Manually Added Videos Shown */}
