@@ -11,9 +11,14 @@ Return STRICT JSON only (no markdown):
       "chapter": "Percentage",
       "question": "Use LaTeX inside $...$ for fractions/roots/trig/algebra.",
       "svgDiagram": null,
+      "svgDiagrams": null,
+      "optionSvgs": null,
       "options": ["A", "B", "C", "D"],
       "answerIndex": 0,
-      "explanation": "Short 1-2 line solution with $...$.",
+      "explanation": "Concise basic solution with $...$.",
+      "basicSolution": "Clean step-by-step concept method (2-3 yr SSC aspirant level) with $...$.",
+      "examMethod": "Fast SSC shortcut/approach (ratio, digital sum, triplet, option elimination, 100-50 syllogism, dice/mirror trick, etc. — Aditya Ranjan / Gagan Pratap / Gopika Ma'am / Garima Gautam Ma'am / Vikramjeet Sir style).",
+      "solutionSvg": null,
       "source": "SSC CGL/CHSL Official Syllabus Pattern"
     }
   ]
@@ -21,7 +26,12 @@ Return STRICT JSON only (no markdown):
 EXACTLY 9 questions:
 - 4 Maths: 2 "Arithmetic", 2 "Advance" (Geometry/Mensuration/Trig/Algebra/Number System). Escape LaTeX backslashes in JSON.
 - 5 Reasoning: mixed Verbal, Logical & Non-Verbal.
-For 1-2 visual questions include a compact inline <svg viewBox="0 0 320 200">...</svg> in "svgDiagram" (white bg, dark lines, matching labels), otherwise null.`
+SVG & FORMATTING RULES (STRICT):
+- Use clean JSON newlines for Syllogism/Statement-Conclusion (never double-escape as literal backslash-n).
+- For Geometry/Mensuration/Venn questions include inline <svg viewBox="0 0 360 240">...</svg> in "svgDiagram": white background, dark #1e293b strokes (stroke-width="2"), font-size="14" bold labels placed at least 18px AWAY from lines/edges/curves, centered strictly inside their exact region (never overlapping strokes), and 100% synced with question numbers.
+- For multi-image Reasoning questions (Dice 2-3 views, Paper Folding, Mirror/Water Image) provide an array of crisp inline SVGs in "svgDiagrams".
+- When a Non-Verbal Reasoning question uses 4 figure options (A/B/C/D), provide 4 matching inline SVGs in "optionSvgs" (each viewBox="0 0 140 120") and keep text labels in "options" like ["Fig A","Fig B","Fig C","Fig D"].
+- Optionally include "solutionSvg" when a diagram clarifies the solution (e.g. auxiliary line, Venn overlap, unfolded dice).`
   }
 
   const englishRule = isRcDay
@@ -44,6 +54,8 @@ Return STRICT JSON only (no markdown):
       "options": ["A", "B", "C", "D"],
       "answerIndex": 0,
       "explanation": "1-line explanation.",
+      "basicSolution": "Clear grammar/context/factual reasoning.",
+      "examMethod": "Fast elimination/root-word/keyword exam trick.",
       "source": "SSC CGL/CHSL Official Syllabus Pattern"
     }
   ],
