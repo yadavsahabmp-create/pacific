@@ -115,6 +115,8 @@ export default async function handler(req, res) {
   const dayNum = parseInt(date.split('-')[2] || '1', 10)
   const isRcDay = dayNum % 2 === 1
 
+  const plan = getTier1Plan(date, isRcDay)
+
   const mrPrompt = `Generate SSC Maths & Reasoning JSON for ${date}.
 Return STRICT JSON only (no markdown):
 {
@@ -146,7 +148,6 @@ SVG & FORMATTING RULES (STRICT):
 - When a Non-Verbal Reasoning question uses 4 figure options (A/B/C/D), provide 4 matching inline SVGs in "optionSvgs" (each viewBox="0 0 140 120") and keep text labels in "options" like ["Fig A","Fig B","Fig C","Fig D"].
 - Optionally include "solutionSvg" when a diagram clarifies the solution (e.g. auxiliary line, Venn overlap, unfolded dice).`
 
-  const plan = getTier1Plan(date, isRcDay)
 
   const egdPrompt = `Generate SSC English, GK/GS & DEST JSON for ${date}.
 Return STRICT JSON only (no markdown):
