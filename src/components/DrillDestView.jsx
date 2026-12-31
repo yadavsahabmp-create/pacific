@@ -65,15 +65,27 @@ function safeSvgMarkup(svgStr) {
   if (!trimmed.startsWith('<svg') || !trimmed.endsWith('</svg>')) return null
   if (/<script|on\w+\s*=|javascript:|foreignObject/i.test(trimmed)) return null
   if (!/<(circle|ellipse|rect|polygon|polyline|path|line)\b/i.test(trimmed)) return null
-  // Ensure viewBox exists so SVG scales cleanly on mobile & desktop
   if (!/viewBox=/i.test(trimmed)) {
     const wMatch = trimmed.match(/\bwidth=["'](\d+(?:\.\d+)?)/i)
     const hMatch = trimmed.match(/\bheight=["'](\d+(?:\.\d+)?)/i)
-    const w = wMatch ? wMatch[1] : '320'
-    const h = hMatch ? hMatch[1] : '220'
+    const w = wMatch ? wMatch[1] : '360'
+    const h = hMatch ? hMatch[1] : '240'
     trimmed = trimmed.replace('<svg', `<svg viewBox="0 0 ${w} ${h}"`)
   }
+  // Ensure clean white halo on every SVG <text> so numbers never clash with lines/curves
+  trimmed = trimmed.replace(
+    /<text\b([^>]*)>/gi,
+    '<text$1 style="paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round;">'
+  )
   return trimmed
+}
+
+function safeSvgList(single, list) {
+  const arr = Array.isArray(list) ? list : []
+  const cleaned = arr.map(safeSvgMarkup).filter(Boolean)
+  if (cleaned.length > 0) return cleaned
+  const one = safeSvgMarkup(single)
+  return one ? [one] : []
 }
 
 const SUBJECT_FILTERS = ['All', 'Maths', 'Reasoning', 'English', 'GK & GS']
@@ -432,7 +444,10 @@ export default function DrillDestView() {
             const showRcHere = Boolean(drill.readingPassage?.text) && idx === firstEnglishIdx
             const picked = answers[q.id]
             const isCorrect = picked === q.answerIndex
-            const svgMarkup = safeSvgMarkup(q.svgDiagram)
+            const questionSvgs = safeSvgList(q.svgDiagram, q.svgDiagrams)
+            const optionSvgs = Array.isArray(q.optionSvgs) ? q.optionSvgs.map(safeSvgMarkup) : []
+            const hasOptionSvgs = optionSvgs.filter(Boolean).length === 4
+            const solutionSvgs = safeSvgList(q.solutionSvg, q.solutionSvgs)
             return (
               <React.Fragment key={q.id}>
                 {showRcHere && (
@@ -458,11 +473,20 @@ export default function DrillDestView() {
                   <MathText text={q.question} />
                 </div>
 
-                {svgMarkup && (
-                  <div
-                    className="my-3 p-4 bg-white border border-slate-200 rounded-xl flex justify-center w-full overflow-x-auto [&_svg]:w-full [&_svg]:max-w-[320px] [&_svg]:h-auto [&_svg]:min-h-[160px]"
-                    dangerouslySetInnerHTML={{ __html: svgMarkup }}
-                  />
+                {questionSvgs.length > 0 && (
+                  <div className={`my-3 grid gap-3 w-full ${questionSvgs.length === 1 ? 'grid-cols-1' : questionSvgs.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                    {questionSvgs.map((markup, si) => (
+                      <div key={si} className="p-3.5 bg-white border border-slate-200 rounded-xl flex flex-col items-center justify-center overflow-x-auto">
+                        {questionSvgs.length > 1 && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Fig {si + 1}</span>
+                        )}
+                        <div
+                          className="w-full flex justify-center [&_svg]:w-full [&_svg]:max-w-[340px] [&_svg]:h-auto [&_svg]:min-h-[150px]"
+                          dangerouslySetInnerHTML={{ __html: markup }}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -474,14 +498,24 @@ export default function DrillDestView() {
                     } else if (picked === oi) {
                       cls = 'border-indigo-500 bg-indigo-50 text-indigo-800 font-semibold'
                     }
+                    const optSvg = hasOptionSvgs ? optionSvgs[oi] : null
                     return (
                       <button
                         key={oi}
                         onClick={() => !showResults && setAnswers((a) => ({ ...a, [q.id]: oi }))}
-                        className={`text-left text-sm px-3.5 py-2 rounded-xl border transition ${cls}`}
+                        className={`text-left text-sm px-3.5 py-2.5 rounded-xl border transition ${cls} ${optSvg ? 'flex flex-col items-center gap-2' : ''}`}
                       >
-                        <span className="font-mono text-xs mr-2">{String.fromCharCode(65 + oi)}.</span>
-                        <MathText text={opt} />
+                        <span className={`font-mono text-xs font-bold ${optSvg ? 'self-start' : 'mr-2'}`}>
+                          {String.fromCharCode(65 + oi)}.
+                        </span>
+                        {optSvg ? (
+                          <div
+                            className="w-full flex justify-center bg-white rounded-lg p-1.5 [&_svg]:w-full [&_svg]:max-w-[140px] [&_svg]:h-auto"
+                            dangerouslySetInnerHTML={{ __html: optSvg }}
+                          />
+                        ) : (
+                          <MathText text={opt} />
+                        )}
                       </button>
                     )
                   })}
@@ -489,16 +523,48 @@ export default function DrillDestView() {
 
                 {showResults && (
                   <div
-                    className={`text-xs rounded-xl p-3 flex items-start gap-2 ${
-                      isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'
+                    className={`text-xs rounded-xl p-3.5 space-y-2.5 border ${
+                      isCorrect ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950' : 'bg-amber-50/70 border-amber-200 text-amber-950'
                     }`}
                   >
-                    {isCorrect ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                    ) : (
-                      <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <div className="flex items-center gap-2 font-bold">
+                      {isCorrect ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                      ) : (
+                        <XCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                      )}
+                      <span>{isCorrect ? 'Correct!' : `Correct Answer: Option ${String.fromCharCode(65 + q.answerIndex)}`}</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      <div className="rounded-lg bg-white/90 border border-slate-200 p-2.5 space-y-1">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          1. Basic Method (Concept)
+                        </div>
+                        <div className="leading-relaxed text-slate-800">
+                          <MathText text={q.basicSolution || q.explanation || 'No explanation provided.'} />
+                        </div>
+                      </div>
+
+                      {q.examMethod && (
+                        <div className="rounded-lg bg-indigo-50/80 border border-indigo-200 p-2.5 space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                            2. Exam Method (Topper Shortcut)
+                          </div>
+                          <div className="leading-relaxed text-slate-900">
+                            <MathText text={q.examMethod} />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {solutionSvgs.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        {solutionSvgs.map((sm, si) => (
+                          <div key={si} className="p-2.5 bg-white border border-slate-200 rounded-lg flex justify-center [&_svg]:w-full [&_svg]:max-w-[280px] [&_svg]:h-auto" dangerouslySetInnerHTML={{ __html: sm }} />
+                        ))}
+                      </div>
                     )}
-                    <MathText text={q.explanation} />
                   </div>
                 )}
                 </div>
